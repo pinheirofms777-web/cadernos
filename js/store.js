@@ -1,0 +1,134 @@
+import { openHere, urlOf } from "./pwa.js";
+// Where notebooks live: this device, and a copy in the owner's private repository (pwa.js).
+//   cadernos/<id>  { name, cover, font, rule, pages: [page id or ""], created, trash }
+//   folhas/<id>    { nb, html, pics: [{ id, src, x, y, w, r, k, cap, tape }], at, cont, u }
+// Pictures are uploads; a page only holds their ids. An edit is first noted in this browser (the outbox) and
+// leaves it once the database has it, so closing the page mid-word loses nothing.
+const OUT = "cad.out";
+const listeners = new Set();
+let db = null, assets = null, local = null, dead = "";
+const pending = new Map();                                  // path -> { data | null, busy, timer }
+
+const readOut = () => { try { return JSON.parse(localStorage.getItem(OUT)) || {}; } catch { return {}; } };
+const writeOut = (o) => { try { localStorage.setItem(OUT, JSON.stringify(o)); } catch { /* full or private: the database still gets it */ } };
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+export let status = "idle";                                 // idle | saving | trouble
+let onStatus = () => {};
+export const watchStatus = (fn) => { onStatus = fn; };
+function tell(s, why) { status = s; onStatus(s, why); }
+
+// ---------------------------------------------------------------- opening
+export async function start() {
+  if (window.__localDb) { local = localDb(); db = local; return true; }         // the tests' own storage
+  ({ db, assets } = await openHere().catch(() => ({ db: null, assets: null })));
+  if (!db) { dead = "null"; return false; }
+  for (const [path, e] of Object.entries(readOut())) {      // what an earlier visit could not finish saving
+    try {
+      const snap = await db.doc(path).get();
+      if (snap.exists && (snap.data().u || 0) > (e.data?.u || e.u || 0)) { forget(path, e); continue; }
+      push(path, e.data, 0);
+    } catch { /* stays in the outbox for the next visit */ }
+  }
+  return true;
+}
+export const isLocal = () => !!local;
+
+function forget(path, e) { const o = readOut(); if (o[path] && o[path].u === e.u) { delete o[path]; writeOut(o); } }
+
+function push(path, data, delay = 700) {
+  const u = data?.u || Date.now(), e = { data: data ? { ...data, u } : null, u };
+  const o = readOut(); o[path] = e; writeOut(o);
+  const p = pending.get(path) || { busy: false, tries: 0 };
+  p.next = e; pending.set(path, p);
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => send(path), delay);
+  tell("saving");
+}
+async function send(path) {
+  const p = pending.get(path);
+  if (!p || p.busy || !p.next) return;
+  const e = p.next; p.next = null; p.busy = true;
+  try {
+    if (e.data) await db.doc(path).set(e.data); else await db.doc(path).delete();
+    p.tries = 0;
+    forget(path, e);
+  } catch (err) {
+    p.busy = false;
+    if (!p.next) p.next = e;
+    p.tries++;
+    tell("trouble", err?.code);
+    if (err?.code !== "invalid_argument" && err?.code !== "quota_exceeded") p.timer = setTimeout(() => send(path), Math.min(30000, 1500 * 2 ** p.tries));
+    return;
+  }
+  p.busy = false;
+  if (p.next) { clearTimeout(p.timer); send(path); return; }
+  pending.delete(path);
+  if (!pending.size) tell("idle");
+}
+export function flush() { for (const [path, p] of pending) if (p.next && !p.busy) { clearTimeout(p.timer); send(path); } }
+addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+addEventListener("pagehide", flush);
+
+// ---------------------------------------------------------------- reading (an item with a save still on its way is the caller's to skip: isPending)
+const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+export const isPending = (path) => pending.has(path);
+export function watchNotebooks(fn, bad) { return db.collection("cadernos").onSnapshot((s) => fn(rows(s), !s.metadata?.fromCache), bad); }
+export function watchPages(nb, fn, bad) { return db.collection("folhas").where("nb", "==", nb).onSnapshot((s) => fn(rows(s), !s.metadata?.fromCache), bad); }
+export async function readPages(nb) { return rows(await db.collection("folhas").where("nb", "==", nb).get()); }
+
+// ---------------------------------------------------------------- writing
+const NB = ["name", "cover", "font", "rule", "pages", "mark", "tabs", "created", "trash"], PG = ["nb", "html", "pics", "at", "cont"];
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k] ?? null]));
+// u, the time of the edit, goes on the record here too: a late echo of an older save must never replace a newer one.
+export const saveNotebook = (n) => { n.u = Date.now(); push("cadernos/" + n.id, { ...pick(n, NB), u: n.u }, 300); };
+export const savePage = (p) => { p.u = Date.now(); push("folhas/" + p.id, { ...pick(p, PG), u: p.u }); };
+export const dropPage = (id) => push("folhas/" + id, null, 300);
+export async function destroyNotebook(n) {                  // for good: the pages, their pictures, then the notebook
+  const pages = await readPages(n.id);
+  for (const p of pages) {
+    for (const pic of p.pics || []) if (assets && !String(pic.src).startsWith("data:")) await assets.delete(pic.src).catch(() => {});
+    push("folhas/" + p.id, null, 0);
+  }
+  push("cadernos/" + n.id, null, 0);
+}
+
+// ---------------------------------------------------------------- pictures
+export const srcOf = (src) => (/^data:image\//.test(src) ? src : urlOf(String(src)));
+export async function keepPicture(file) {                   // at most 1800 px on the long side
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, (local ? 900 : 1800) / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  let blob = file;
+  if (local || k < 1 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 1500000) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    if (file.type !== "image/png") { g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); }
+    g.drawImage(bmp, 0, 0, w, h);
+    blob = await new Promise((r) => c.toBlob(r, file.type === "image/png" && !local ? "image/png" : "image/jpeg", 0.86));
+  }
+  bmp.close?.();
+  if (!blob) throw new Error("não consegui ler essa imagem");
+  if (local) return { src: await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }), k: w / h };
+  if (!assets) throw new Error("esta tela não permite guardar imagens");
+  const up = await assets.upload(blob, { type: blob.type });
+  return { src: up.id, k: w / h };
+}
+
+// ---------------------------------------------------------------- the same small interface over this browser's storage
+function localDb() {
+  const read = () => { try { return JSON.parse(localStorage.getItem("cad.db")) || {}; } catch { return {}; } };
+  const write = (o) => localStorage.setItem("cad.db", JSON.stringify(o));
+  const subs = new Set(), ping = () => { for (const s of subs) s(); };
+  const query = (coll, f) => ({
+    where: (k, _op, v) => query(coll, (d) => d[k] === v),
+    snap() { const docs = Object.entries(read()).filter(([p, d]) => p.startsWith(coll + "/") && (!f || f(d))).map(([p, d]) => ({ id: p.split("/")[1], data: () => d }));
+      return { docs, metadata: { fromCache: false } }; },
+    async get() { return this.snap(); },
+    onSnapshot(fn) { const go = () => fn(this.snap()); subs.add(go); setTimeout(go, 0); return () => subs.delete(go); },
+  });
+  return { collection: (c) => query(c, null), doc: (p) => ({
+    async get() { const d = read()[p]; return { exists: !!d, data: () => d }; },
+    async set(d) { const o = read(); o[p] = d; write(o); ping(); },
+    async delete() { const o = read(); delete o[p]; write(o); ping(); },
+  }) };
+}

@@ -1,0 +1,15 @@
+/* As letras, guardadas junto do app para funcionar sem internet. Todas de licença livre (OFL 1.1; Special Elite: Apache 2.0). */
+@font-face { font-family: "Caveat"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/caveat-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Caveat"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/caveat-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url("../fonts/eb-garamond-latin-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/eb-garamond-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 700; font-style: italic; font-display: swap; src: url("../fonts/eb-garamond-latin-700-italic.woff2") format("woff2"); }
+@font-face { font-family: "EB Garamond"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/eb-garamond-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kalam"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/kalam-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Kalam"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/kalam-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Mansalva"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/mansalva-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Patrick Hand"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/patrick-hand-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Shadows Into Light"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/shadows-into-light-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Special Elite"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/special-elite-latin-400-normal.woff2") format("woff2"); }

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cadernos</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#121724">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cadernos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="robots" content="noindex">
+</head>
+<body class="is-shut">
+<div id="desk">
+  <main id="shelf" aria-label="Seus cadernos"><div id="tiles"></div><div id="foot"><button id="binOpen" type="button" hidden></button><button id="cloud" type="button" hidden></button></div></main>
+  <div id="dim"></div>
+  <div id="book"><div id="lift"></div></div>
+  <div id="stamp" class="stamp"></div>
+  <div id="flat">
+    <div id="base"><div id="slotR" class="pslot right"></div></div>
+    <div id="tabR" class="tabs"></div>
+    <div id="tabL" class="tabs"></div>
+    <div id="tailPlain"></div>
+    <div id="tailOpen"></div>
+    <div id="tailHit" title="puxe a fita para marcar esta página"></div>
+    <div id="ribR"></div>
+    <div id="tailShut"></div>
+    <div id="leaf"><div id="front"><div id="stampFlat" class="stamp"></div></div><div id="back"><div id="slotL" class="pslot left"></div></div></div>
+    <div id="pre"></div>
+    <div id="tabStay" class="tabs"></div>
+    <div id="tabFlap" class="tabs"></div>
+    <div id="ribHit"></div>
+    <div id="turn">
+      <div id="tCur"><div id="tCurPaper" class="paper"></div></div>
+      <div id="tRib"><div id="tRibG"></div></div>
+      <div id="tCast"><div id="tCastG"></div></div>
+      <div id="tDrop"><div id="tFlap"><div id="tFlapPaper" class="paper"></div></div></div>
+      <div id="tCurl"><div id="tCurlG"></div></div>
+    </div>
+  </div>
+  <canvas id="ribbon" hidden></canvas>
+</div>
+<nav id="bar" aria-label="Ferramentas do caderno"></nav>
+<div id="fmt" hidden></div>
+<div id="notes" role="region" aria-label="Post-its" hidden></div>
+<div id="spin" hidden>
+  <div id="spinTitle"></div>
+  <canvas id="spinView"></canvas>
+  <svg id="spinLines" aria-hidden="true"><path/></svg>
+  <div id="spinNames"></div>
+  <div id="spinBar"><button id="spinOpen" type="button">abrir</button><button id="spinFlip" type="button">virar</button><button id="spinBack" type="button">guardar</button></div>
+</div>
+<div id="fx"></div>
+<div id="zoom" hidden>
+  <div id="zDim"></div>
+  <div id="zCard"><img id="zImg" alt="" draggable="false"></div>
+  <div id="zNote"><textarea id="zField" rows="2" maxlength="200" placeholder="escreva uma legenda" aria-label="Legenda"></textarea>
+    <div id="zBar"><button id="zDel" type="button">arrancar imagem</button><button id="zOk" type="button">pronto</button></div></div>
+</div>
+<div id="sheet" hidden><div id="sheetIn" role="dialog" aria-modal="true"></div></div>
+<div id="say" role="status"></div>
+<input id="pics" type="file" accept="image/*" multiple hidden>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
