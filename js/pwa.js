@@ -1,9 +1,9 @@
 // The notebooks when this runs as an app of its own (GitHub Pages): kept whole on the device, and copied to one file in
 // the owner's private repository, so every device that has the key sees the same ones.
-//   cadernos-data.json    { v: 1, rec: { "cadernos/<id>" | "folhas/<id>": { v: record | null, ts } } }
+//   cadernos-data.json    { v: 1, rec: { "cadernos/<id>" | "folhas/<id>" | "mesa/ordem": { v: record | null, ts } } }
 //   cadernos-img/<name>   the pictures, one file each
 // Two devices that wrote on the same page while apart both keep what they wrote: the older version becomes a page at the end.
-export const VER = "v3";
+export const VER = "v4";
 const FILE = "cadernos-data.json", IMGS = "cadernos-img/", BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const rec = new Map(), base = new Map(), img = new Map(), url = new Map();        // base: path -> the ts the repository had when we last looked
 const gone = new Set(), subs = new Set();
@@ -219,7 +219,7 @@ export async function restore(file) {                       // only adds, or bri
   if (o?.app !== "cadernos" || !o.rec) return -1;
   for (const [id, b] of Object.entries(o.img || {})) if (goodId(id) && !img.has(id)) await store(id, Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer, false);
   let n = 0;
-  for (const [p, e] of Object.entries(o.rec)) if (/^(cadernos|folhas)\/[\w-]+$/.test(p) && e?.v && typeof e.ts === "number") {
+  for (const [p, e] of Object.entries(o.rec)) if (/^(cadernos|folhas|mesa)\/[\w-]+$/.test(p) && e?.v && typeof e.ts === "number") {
     const l = rec.get(p); if (l?.v && l.ts >= e.ts) continue;
     const ts = Math.max(e.ts, (l?.ts || 0) + 1); await keep(p, { v: { ...e.v, u: ts }, ts }); if (p.startsWith("cadernos/")) n++;
   }

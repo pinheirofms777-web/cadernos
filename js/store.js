@@ -2,6 +2,7 @@ import { openHere, urlOf } from "./pwa.js";
 // Where notebooks live: this device, and a copy in the owner's private repository (pwa.js).
 //   cadernos/<id>  { name, cover, font, rule, pages: [page id or ""], created, trash }
 //   folhas/<id>    { nb, html, pics: [{ id, src, x, y, w, r, k, cap, tape }], at, cont, u }
+//   mesa/ordem     { ids }   the notebooks in the order they lie; apart from them, so moving one never touches what is written in it
 // Pictures are uploads; a page only holds their ids. An edit is first noted in this browser (the outbox) and
 // leaves it once the database has it, so closing the page mid-word loses nothing.
 const OUT = "cad.out";
@@ -83,6 +84,8 @@ const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k] ?? null]))
 // u, the time of the edit, goes on the record here too: a late echo of an older save must never replace a newer one.
 export const saveNotebook = (n) => { n.u = Date.now(); push("cadernos/" + n.id, { ...pick(n, NB), u: n.u }, 300); };
 export const savePage = (p) => { p.u = Date.now(); push("folhas/" + p.id, { ...pick(p, PG), u: p.u }); };
+export const watchOrder = (fn) => db.collection("mesa").onSnapshot((s) => { const r = rows(s).find((x) => x.id === "ordem"); if (r && !isPending("mesa/ordem")) fn(Array.isArray(r.ids) ? r.ids : []); });
+export const saveOrder = (ids) => push("mesa/ordem", { ids, u: Date.now() }, 300);
 export const dropPage = (id) => push("folhas/" + id, null, 300);
 export async function destroyNotebook(n) {                  // for good: the pages, their pictures, then the notebook
   const pages = await readPages(n.id);

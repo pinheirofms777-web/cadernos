@@ -429,3 +429,15 @@ body.landing #book, body.landing #stamp { opacity: 0; }
 body.pile #spinMore { display: block; }
 body.pile #spinBar { gap: 6px; } body.pile #spinBar button { padding: 0 17px; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .tile.card .cover { transition: none; } }
+
+/* ================================================================ carrying a notebook to another place */
+.tile .cover { -webkit-touch-callout: none; }
+body.carrying .tile { transition: transform 180ms ease; }
+body.carrying .tile.carried { transition: none; z-index: 9; position: relative; }
+body.carrying .tile.card.carried { position: absolute; }
+body.carrying .tile.carried.settling { transition: transform 180ms ease; }
+body.carrying .tile.carried .cover { cursor: grabbing; transform: none; }
+.tile.card.carried .cover { clip-path: inset(-30px -30px calc(100% - var(--head)) -30px); }      /* only its head, so what lies below stays in sight */
+.slip .spot { min-width: 64px; text-align: center; }
+.slip button:disabled { opacity: .35; cursor: default; }
+@media (prefers-reduced-motion: reduce) { body.carrying .tile { transition: none; } }

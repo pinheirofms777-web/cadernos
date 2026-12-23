@@ -55,6 +55,7 @@ function lying(n, size) {                                   // the shut book: it
 // On a phone the notebooks lie in a pile, each showing its head and the sticky tabs at its edge. A tap takes one out into the hand.
 const pile = () => phone(), piled = () => document.body.classList.contains("pile");
 function desk(dropped = "") {
+  if (!book.meta) return;                                   // a resize can come before the desk is there
   document.body.classList.toggle("pile", pile());
   if (pile()) return heap(dropped);
   const S = tileSize(), all = alive();
@@ -118,8 +119,47 @@ $("binOpen").onclick = bin;
 $("cloud").onclick = () => cloud();
 // A drag on a notebook picks it up and turns it; a tap still opens it. A finger going up or down still scrolls the desk.
 let grabbed = false, reaching = null, inAir = "";
-function reach(e, id) { grabbed = false; if (e.button === 0) reaching = { id, pid: e.pointerId, x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" }; }
+function reach(e, id) {
+  grabbed = false; if (e.button !== 0 || carry) return;
+  const r = (reaching = { id, pid: e.pointerId, x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" });
+  setTimeout(() => { if (reaching === r && !ui.modal && book.state === "shut") { reaching = null; grabbed = true; carryOff(r); } }, 380);
+}
+// Held still for a moment, a notebook comes loose and can be carried to another place among the others.
+let carry = null, order = [];
+const byPlace = (a, b) => { const i = order.indexOf(a.id), j = order.indexOf(b.id); return i >= 0 && j >= 0 ? i - j : i >= 0 ? -1 : j >= 0 ? 1 : byAge(a, b); };      // one not placed yet comes last
+function moveTo(id, to) {                                   // to: its new place among those on the desk
+  const all = list.map((n) => n.id).filter((x) => x !== id), rest = alive().map((n) => n.id).filter((x) => x !== id), next = rest[to];
+  all.splice(next ? all.indexOf(next) : rest.length ? all.indexOf(rest[rest.length - 1]) + 1 : 0, 0, id);
+  order = all; list.sort(byPlace); store.saveOrder(order);
+}
+function carryOff(r) {
+  const els = [...tiles.children].filter((t) => t.dataset.id), at = els.findIndex((t) => t.dataset.id === r.id);
+  if (els.length < 2 || at < 0) return;
+  carry = { ...r, els, at, to: at, slots: els.map((t) => [t.offsetLeft, t.offsetTop]), px: r.x, py: r.y, y0: $("shelf").scrollTop, end: $("shelf").scrollHeight - $("shelf").clientHeight };
+  if (piled()) els[at].style.setProperty("--head", (els[1].offsetTop - els[0].offsetTop + 12) + "px");
+  document.body.classList.add("carrying"); els[at].classList.add("carried"); requestAnimationFrame(carryOn);
+}
+function carryOn() {
+  const c = carry; if (!c || c.done) return;
+  const shelf = $("shelf"), edge = 90, push = c.py < edge ? c.py - edge : c.py > innerHeight - edge ? c.py - innerHeight + edge : 0;
+  if (push) shelf.scrollTop = clamp(shelf.scrollTop + clamp(push / 7, -11, 11), 0, c.end);
+  const [x, y] = c.slots[c.at], dx = piled() ? 0 : c.px - c.x, far = c.py - c.y + shelf.scrollTop - c.y0, dy = piled() ? clamp(far, c.slots[0][1] - y - 16, c.slots[c.slots.length - 1][1] - y + 16) : far;
+  c.els[c.at].style.transform = `translate(${dx}px, ${dy}px) scale(1.03)`;
+  let best = c.to, d = Infinity; c.slots.forEach(([a, b], i) => { const q = Math.hypot(a - x - dx, b - y - dy) - (i === c.to ? 8 : 0); if (q < d) { d = q; best = i; } });
+  if (best !== c.to) { c.to = best; c.els.forEach((t, i) => { if (i === c.at) return; const k = i > c.at && i <= best ? i - 1 : i < c.at && i >= best ? i + 1 : i; t.style.transform = k === i ? "" : `translate(${c.slots[k][0] - c.slots[i][0]}px, ${c.slots[k][1] - c.slots[i][1]}px)`; }); }
+  requestAnimationFrame(carryOn);
+}
+function carryEnd(ok) {
+  const c = carry; if (!c || c.done) return;
+  c.done = true; if (!ok) { c.to = c.at; for (const t of c.els) t.style.transform = ""; }
+  const t = c.els[c.at]; t.classList.add("settling"); t.style.transform = `translate(${c.slots[c.to][0] - c.slots[c.at][0]}px, ${c.slots[c.to][1] - c.slots[c.at][1]}px)`;
+  setTimeout(() => { carry = null; document.body.classList.remove("carrying"); if (c.to !== c.at && find(c.id)) moveTo(c.id, c.to); desk(); }, 190);
+}
+tiles.addEventListener("touchmove", (e) => { if (carry) e.preventDefault(); }, { passive: false });      // or the desk would scroll under it
+tiles.addEventListener("contextmenu", (e) => { if (carry || reaching) e.preventDefault(); });
+addEventListener("keydown", (e) => { if (carry && e.key === "Escape") { e.stopImmediatePropagation(); carryEnd(false); } }, true);
 addEventListener("pointermove", (e) => {
+  if (carry && e.pointerId === carry.pid) { carry.px = e.clientX; carry.py = e.clientY; return; }
   const r = reaching;
   if (!r || e.pointerId !== r.pid) return;
   const dx = Math.abs(e.clientX - r.x), dy = Math.abs(e.clientY - r.y);
@@ -128,7 +168,7 @@ addEventListener("pointermove", (e) => {
   if (!r.mouse && dy > dx) return;
   grabbed = true; pickUp(find(r.id), e);
 });
-for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { reaching = null; });
+for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, (e) => { reaching = null; if (carry?.pid === e.pointerId) carryEnd(ev === "pointerup"); });
 initSpin({
   say, font: (n) => family(n.font),
   more: (id) => settings(id),
@@ -144,6 +184,7 @@ function place() {                                          // the book in hand 
 }
 addEventListener("resize", () => {
   if ((activeDoc() && book.frozen) || document.body.classList.contains("naming")) return refit();
+  if (carry) return carryEnd(false);
   if (book.state === "shut") { if (!inAir) desk(); } else if (book.state === "open") { desk(); place(); draw(); }
 });
 // The caret must never scroll the desk or a page out of place: only these three lists scroll.
@@ -305,6 +346,13 @@ function settings(id) {
     choices("letra", FONTS.map((f) => [f, f]), () => n.font, (v) => { n.font = v; touch(); }));
   for (const b of slip.querySelectorAll(".row:last-child .opt")) b.style.fontFamily = family(b.dataset.v);
   slip.append(go);
+  if (!isNew && alive().length > 1) {                       // the same as holding and carrying it, for the keyboard and for who prefers a button
+    const r = make("div", "row"), s = make("span", "spot"), a = make("button", "quiet", piled() ? "subir" : "antes"), b = make("button", "quiet", piled() ? "descer" : "depois");
+    const show = () => { const all = alive(), i = all.findIndex((x) => x.id === id); s.textContent = `${i + 1}º de ${all.length}`; a.disabled = !i; b.disabled = i === all.length - 1; };
+    const go1 = (d) => { moveTo(id, alive().findIndex((x) => x.id === id) + d); desk(); show(); };
+    a.type = b.type = "button"; s.setAttribute("aria-live", "polite"); a.onclick = () => go1(-1); b.onclick = () => go1(1); show();
+    r.append(make("span", "", "lugar"), a, s, b); slip.insertBefore(r, go);
+  }
   if (!isNew) {
     const extra = make("div", "extra go"), btn = (t, cls, fn) => { const b = make("button", cls, t); b.type = "button"; b.onclick = fn; return b; };
     if (inHand) {
@@ -416,21 +464,25 @@ initEdit({ close: closeNotebook, settings: () => settings(now?.id), stuck: () =>
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
 window.__cad = { book, pages, ui, turn: turnDebug, store, goCaret, pose(v) { book.t = v; book.state = v >= 1 ? "open" : v > 0 ? "moving" : "shut"; draw(); }, get list() { return list; } };
-if (!window.__localDb) pwa.install(() => book.state === "shut" && !ui.modal && !inAir);
+if (!window.__localDb) pwa.install(() => book.state === "shut" && !ui.modal && !inAir && !carry);
 await metaReady;
 document.fonts?.ready.then(() => { if (book.state === "shut") desk(); });
 say("Trazendo seus cadernos…", 0);
 const late = setTimeout(() => say("Está demorando para achar seus cadernos. Confira a conexão.", 0), 10000);
 if (!(await store.start())) { clearTimeout(late); say("Este navegador não deixa guardar os cadernos. Saia do modo privado e abra de novo.", 0); }
-else store.watchNotebooks((rows, sure) => {
+else store.watchOrder((ids) => {
+  if (ids.join() === order.join()) return;
+  order = ids; const was = list.map((n) => n.id).join(); list = [...list].sort(byPlace);
+  if (list.map((n) => n.id).join() !== was && book.state !== "moving" && !inAir && !carry) desk();
+}), store.watchNotebooks((rows, sure) => {
   if (sure && !ready) { ready = true; clearTimeout(late); say(""); netWord(); $("cloud").hidden = false; }
   const old = new Map(list.map((n) => [n.id, n])), was = JSON.stringify(list);
   const next = rows.map((r) => (old.has(r.id) && (store.isPending("cadernos/" + r.id) || (old.get(r.id).u || 0) > (r.u || 0)) ? old.get(r.id) : { ...r, name: String(r.name || "sem nome"), pages: Array.isArray(r.pages) ? r.pages : [], tabs: (Array.isArray(r.tabs) ? r.tabs : []).filter((t) => t && Number.isInteger(t.p) && t.p >= 0), created: String(r.created || "") }));
   for (const n of list) if (store.isPending("cadernos/" + n.id) && !next.some((x) => x.id === n.id) && !rows.some((r) => r.id === n.id)) next.push(n);
-  list = next.sort(byAge);
+  list = next.sort(byPlace);
   if (JSON.stringify(list) === was && tiles.children.length) return;
   if (now) { const n = find(now.id); if (n && !store.isPending("cadernos/" + n.id) && (n.pages.join() !== pages.nb.pages.join() || (n.mark ?? null) !== (pages.nb.mark ?? null) || JSON.stringify(n.tabs || []) !== JSON.stringify(pages.nb.tabs || []))) whenIdle(() => { if (now?.id === n.id) { pages.nb = n; sync(); buttons(); drawTabs(); draw(); } }); }
-  if (book.state !== "moving" && !inAir) desk();
+  if (book.state !== "moving" && !inAir && !carry) desk();
   const warm = [...new Set(alive().map((n) => cover(n.cover)))];
   (window.requestIdleCallback || setTimeout)(async () => { for (const c of warm) await fetchArt(c).catch(() => {}); warmSpin().catch(() => {}); });
 }, () => { clearTimeout(late); say("Perdi a conexão com seus cadernos. Reabra esta página.", 0); });
