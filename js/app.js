@@ -135,25 +135,42 @@ function moveTo(id, to) {                                   // to: its new place
 function carryOff(r) {
   const els = [...tiles.children].filter((t) => t.dataset.id), at = els.findIndex((t) => t.dataset.id === r.id);
   if (els.length < 2 || at < 0) return;
-  carry = { ...r, els, at, to: at, slots: els.map((t) => [t.offsetLeft, t.offsetTop]), px: r.x, py: r.y, y0: $("shelf").scrollTop, end: $("shelf").scrollHeight - $("shelf").clientHeight };
-  if (piled()) els[at].style.setProperty("--head", (els[1].offsetTop - els[0].offsetTop + 12) + "px");
+  carry = { ...r, els, at, to: at, slots: els.map((t) => [t.offsetLeft, t.offsetTop]), px: r.x, py: r.y, y0: $("shelf").scrollTop, end: $("shelf").scrollHeight - $("shelf").clientHeight, heap: piled(), roll: 0, rollAt: 0 };
   document.body.classList.add("carrying"); els[at].classList.add("carried"); requestAnimationFrame(carryOn);
 }
-function carryOn() {
-  const c = carry; if (!c || c.done) return;
-  const shelf = $("shelf"), edge = 90, push = c.py < edge ? c.py - edge : c.py > innerHeight - edge ? c.py - innerHeight + edge : 0;
+const SETTLE = 200, soft = (t) => 1 - (1 - clamp(t)) ** 3;
+// In the pile it keeps its whole body: that reaches down to the head of the notebook after it, as when it lies there. When
+// its place changes, the body rolls down or up while the other slides past, so nothing jumps, not even on letting go.
+function body(c, y, t) {
+  const el = c.els[c.at].querySelector(".cover"), w = el.offsetWidth, h = el.offsetHeight, r = w * 0.09, next = c.slots[c.to + 1];
+  const foot = (next ? next[1] - y : h) + c.roll * (1 - soft((t - c.rollAt) / SETTLE));
+  el.style.clipPath = foot >= h - 1 ? "none" : `path("M-40 -40H${w + 40}V${foot + r}H${w}A${r} ${r} 0 0 0 ${w - r} ${foot}H-40Z")`;
+}
+function carryOn(t) {
+  const c = carry; if (!c) return;
+  const shelf = $("shelf"), [x, y] = c.slots[c.at], me = c.els[c.at];
+  if (c.done) {                                             // let go: it slides into its place
+    c.t0 ??= t; const k = soft((t - c.t0) / SETTLE), [ex, ey] = c.slots[c.to], dx = c.dx + (ex - x - c.dx) * k, dy = c.dy + (ey - y - c.dy) * k;
+    me.style.transform = `translate(${dx}px, ${dy}px) scale(${c.heap ? 1 : 1.03 - 0.03 * k})`; if (c.heap) body(c, y + dy, t);
+    if (t - c.t0 < SETTLE + 20) return requestAnimationFrame(carryOn);
+    carry = null; document.body.classList.remove("carrying"); if (c.to !== c.at && find(c.id)) moveTo(c.id, c.to); return desk();
+  }
+  const edge = 90, push = c.py < edge ? c.py - edge : c.py > innerHeight - edge ? c.py - innerHeight + edge : 0;
   if (push) shelf.scrollTop = clamp(shelf.scrollTop + clamp(push / 7, -11, 11), 0, c.end);
-  const [x, y] = c.slots[c.at], dx = piled() ? 0 : c.px - c.x, far = c.py - c.y + shelf.scrollTop - c.y0, dy = piled() ? clamp(far, c.slots[0][1] - y - 16, c.slots[c.slots.length - 1][1] - y + 16) : far;
-  c.els[c.at].style.transform = `translate(${dx}px, ${dy}px) scale(1.03)`;
+  const far = c.py - c.y + shelf.scrollTop - c.y0, dx = (c.dx = c.heap ? 0 : c.px - c.x), dy = (c.dy = c.heap ? clamp(far, c.slots[0][1] - y - 10, c.slots[c.slots.length - 1][1] - y + 10) : far);
   let best = c.to, d = Infinity; c.slots.forEach(([a, b], i) => { const q = Math.hypot(a - x - dx, b - y - dy) - (i === c.to ? 8 : 0); if (q < d) { d = q; best = i; } });
-  if (best !== c.to) { c.to = best; c.els.forEach((t, i) => { if (i === c.at) return; const k = i > c.at && i <= best ? i - 1 : i < c.at && i >= best ? i + 1 : i; t.style.transform = k === i ? "" : `translate(${c.slots[k][0] - c.slots[i][0]}px, ${c.slots[k][1] - c.slots[i][1]}px)`; }); }
+  if (best !== c.to) {
+    const h = me.querySelector(".cover").offsetHeight, foot = (i) => (c.slots[i + 1] ? c.slots[i + 1][1] : y + dy + h), left = c.roll * (1 - soft((t - c.rollAt) / SETTLE));
+    c.roll = foot(c.to) + left - foot(best); c.rollAt = t; c.to = best;
+    c.els.forEach((e, i) => { if (i === c.at) return; const k = i > c.at && i <= best ? i - 1 : i < c.at && i >= best ? i + 1 : i; e.style.transform = k === i ? "" : `translate(${c.slots[k][0] - c.slots[i][0]}px, ${c.slots[k][1] - c.slots[i][1]}px)`; });
+  }
+  me.style.transform = `translate(${dx}px, ${dy}px) scale(${c.heap ? 1 : 1.03})`; if (c.heap) body(c, y + dy, t);
   requestAnimationFrame(carryOn);
 }
 function carryEnd(ok) {
   const c = carry; if (!c || c.done) return;
-  c.done = true; if (!ok) { c.to = c.at; for (const t of c.els) t.style.transform = ""; }
-  const t = c.els[c.at]; t.classList.add("settling"); t.style.transform = `translate(${c.slots[c.to][0] - c.slots[c.at][0]}px, ${c.slots[c.to][1] - c.slots[c.at][1]}px)`;
-  setTimeout(() => { carry = null; document.body.classList.remove("carrying"); if (c.to !== c.at && find(c.id)) moveTo(c.id, c.to); desk(); }, 190);
+  c.done = true; c.els[c.at].classList.add("settling"); c.dx ??= 0; c.dy ??= 0;
+  if (!ok) { c.to = c.at; c.roll = 0; for (const t of c.els) if (t !== c.els[c.at]) t.style.transform = ""; }
 }
 tiles.addEventListener("touchmove", (e) => { if (carry) e.preventDefault(); }, { passive: false });      // or the desk would scroll under it
 tiles.addEventListener("contextmenu", (e) => { if (carry || reaching) e.preventDefault(); });

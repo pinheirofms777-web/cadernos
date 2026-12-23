@@ -3,7 +3,7 @@
 //   cadernos-data.json    { v: 1, rec: { "cadernos/<id>" | "folhas/<id>" | "mesa/ordem": { v: record | null, ts } } }
 //   cadernos-img/<name>   the pictures, one file each
 // Two devices that wrote on the same page while apart both keep what they wrote: the older version becomes a page at the end.
-export const VER = "v4";
+export const VER = "v5";
 const FILE = "cadernos-data.json", IMGS = "cadernos-img/", BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const rec = new Map(), base = new Map(), img = new Map(), url = new Map();        // base: path -> the ts the repository had when we last looked
 const gone = new Set(), subs = new Set();

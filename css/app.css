@@ -432,12 +432,13 @@ body.pile #spinBar { gap: 6px; } body.pile #spinBar button { padding: 0 17px; fo
 
 /* ================================================================ carrying a notebook to another place */
 .tile .cover { -webkit-touch-callout: none; }
-body.carrying .tile { transition: transform 180ms ease; }
+body.carrying .tile { transition: transform 200ms cubic-bezier(.2, .7, .3, 1); }
 body.carrying .tile.carried { transition: none; z-index: 9; position: relative; }
 body.carrying .tile.card.carried { position: absolute; }
-body.carrying .tile.carried.settling { transition: transform 180ms ease; }
 body.carrying .tile.carried .cover { cursor: grabbing; transform: none; }
-.tile.card.carried .cover { clip-path: inset(-30px -30px calc(100% - var(--head)) -30px); }      /* only its head, so what lies below stays in sight */
+.tile.card.carried .skin { filter: drop-shadow(0 -6px 14px rgba(0, 0, 0, .6)) brightness(1.12); }
+.tile.card.carried.settling .skin { filter: drop-shadow(0 -5px 9px rgba(0, 0, 0, .38)) brightness(1); transition: filter 200ms; }
+body.pile.carrying #foot { z-index: 10; }
 .slip .spot { min-width: 64px; text-align: center; }
 .slip button:disabled { opacity: .35; cursor: default; }
 @media (prefers-reduced-motion: reduce) { body.carrying .tile { transition: none; } }
