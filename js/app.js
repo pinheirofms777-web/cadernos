@@ -5,7 +5,7 @@ import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, clean } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, debug as turnDebug } from "./turn.js";
 import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, makeRoom, buttons, FONTS, family } from "./edit.js";
-import { initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
+import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import * as pwa from "./pwa.js";
 import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
@@ -52,7 +52,11 @@ function lying(n, size) {                                   // the shut book: it
   requestAnimationFrame(() => press(st, n.name));
   return l;
 }
+// On a phone the notebooks lie in a pile, each showing its head and the sticky tabs at its edge. A tap takes one out into the hand.
+const pile = () => phone(), piled = () => document.body.classList.contains("pile");
 function desk(dropped = "") {
+  document.body.classList.toggle("pile", pile());
+  if (pile()) return heap(dropped);
   const S = tileSize(), all = alive();
   document.documentElement.style.setProperty("--s", S + "px");
   const out = all.map((n) => {
@@ -77,6 +81,39 @@ function desk(dropped = "") {
   const gone = list.length - all.length;
   $("binOpen").hidden = !gone; $("binOpen").textContent = `lixeira (${gone})`;
 }
+const face = (w) => { const C = book.meta.cover.closed, iw = w / C.w; return { w, h: Math.round((C.h * iw) / 1.5), iw, ih: iw / 1.5, x: C.x * iw, y: C.y * (iw / 1.5) }; };
+function heap(dropped) {
+  const all = alive(), W = Math.min(innerWidth, 430), f = face(W - 46), y = $("shelf").scrollTop;
+  const room = innerHeight - 78 - 64, step = Math.round(clamp((room - f.h * 0.52) / Math.max(1, all.length - 1), 86, 132));
+  tiles.style.cssText = `width:${W}px;height:${all.length ? step * (all.length - 1) + f.h : 200}px`;
+  tiles.replaceChildren(...all.map((n, i) => {
+    const c = cover(n.cover), t = make("div", "tile card"), b = make("button", "cover"), skin = make("i", "skin"), count = n.pages.filter(Boolean).length, tabs = [...(n.tabs || [])].sort((a, z) => a.y - z.y);
+    t.dataset.id = n.id; t.dataset.low = i < all.length - 1 ? step : ""; t.style.top = step * i + "px";
+    if (now?.id === n.id || inAir === n.id) t.classList.add("out"); if (n.id === dropped) t.classList.add("drop");
+    b.type = "button"; b.style.width = f.w + "px"; b.style.height = f.h + "px"; b.classList.add(c);
+    skin.style.cssText = `background:url("art/out/${c}-cover.webp") ${-f.x}px ${-f.y}px / ${f.iw}px ${f.ih}px no-repeat`;
+    const band = step - 30, each = Math.min(24, band / Math.max(1, tabs.length));
+    tabs.forEach((q, j) => { const e = make("u"); e.style.cssText = `top:${22 + j * each}px;height:${Math.max(5, each - 5)}px;background:${TINT[q.c]?.[0] || TINT[0][0]}`; b.append(e); });
+    const name = make("b", "", n.name); name.style.fontFamily = family(n.font);
+    b.append(skin, name, make("small", "", (count ? `${count} ${count === 1 ? "página" : "páginas"}` : "em branco") + (tabs.length ? `, ${tabs.length} post-it${tabs.length > 1 ? "s" : ""}` : "")));
+    b.setAttribute("aria-label", `Pegar o caderno ${n.name}`); b.onclick = async () => { if (!grabbed && (await pickUp(find(n.id))) === false) openNotebook(n.id); }; b.addEventListener("pointerdown", (e) => reach(e, n.id));
+    t.append(b); return t;
+  }));
+  $("shelf").scrollTop = y; $("topNew").hidden = !ready;
+  const gone = list.length - all.length; $("binOpen").hidden = !gone; $("binOpen").textContent = `lixeira (${gone})`;
+}
+$("topNew").onclick = () => settings(null);
+function slot(id) {                                         // where a notebook lies in the pile, and how far down it is seen
+  const t = tileOf(id), r = t.querySelector(".cover").getBoundingClientRect(); return { front: true, x: r.left, y: r.top, w: r.width, h: r.height, size: r.width, low: t.dataset.low ? r.top + +t.dataset.low : null };
+}
+function toPile(id) {                                       // a book just shut goes from before your eyes to its place
+  tileOf(id).scrollIntoView({ block: "nearest" });
+  const g = geometry(), C = book.meta.cover.closed, h = C.h * g.H, w = (C.w * g.W), s = slot(id), im = tileOf(id).querySelector(".skin").cloneNode(), k = w / s.w;
+  im.id = "fly"; im.style.left = s.x + "px"; im.style.top = s.y + "px"; im.style.width = s.w + "px"; im.style.height = s.h + "px"; $("desk").append(im); document.body.classList.add("landing");
+  const cut = s.low == null ? 0 : s.h - (s.low - s.y), x = innerWidth / 2 - (s.x + s.w / 2), y = g.oT + C.y * g.H + h / 2 - (s.y + s.h / 2);
+  const a = im.animate([{ transform: `translate(${x}px,${y}px) scale(${k})`, clipPath: "inset(0 0 0 0)" }, { transform: `translate(${x * 0.1}px,${y * 0.1 - 40}px) scale(${1 + (k - 1) * 0.1})`, clipPath: `inset(0 0 ${cut}px 0)`, offset: 0.75 }, { transform: "none", clipPath: `inset(0 0 ${cut}px 0)` }], { duration: 460, easing: "ease-in-out", fill: "forwards" });
+  return a.finished.then(() => { tileOf(id)?.classList.remove("out"); im.remove(); requestAnimationFrame(() => document.body.classList.remove("landing")); });
+}
 $("binOpen").onclick = bin;
 $("cloud").onclick = () => cloud();
 // A drag on a notebook picks it up and turns it; a tap still opens it. A finger going up or down still scrolls the desk.
@@ -94,9 +131,10 @@ addEventListener("pointermove", (e) => {
 for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => { reaching = null; });
 initSpin({
   say, font: (n) => family(n.font),
-  place(id) { const r = tileOf(id).querySelector(".cover").getBoundingClientRect(); return { x: r.left, y: r.top, size: r.width }; },
+  more: (id) => settings(id),
+  place(id) { if (piled()) return slot(id); const r = tileOf(id).querySelector(".cover").getBoundingClientRect(); return { x: r.left, y: r.top, size: r.width }; },
   lifted(id) { inAir = id; tileOf(id)?.classList.add("out"); },
-  landed() { const id = inAir; inAir = ""; if (now?.id !== id) tileOf(id)?.classList.remove("out"); },
+  landed() { const id = inAir; inAir = ""; if (now?.id !== id) tileOf(id)?.classList.remove("out"); if (!now && piled() !== pile()) desk(); },
   open: (id, page, lead) => openNotebook(id, { page, lead }),
 });
 const tileOf = (id) => [...tiles.children].find((t) => t.dataset.id === id);
@@ -187,7 +225,8 @@ async function closeNotebook() {
   await settled();
   rest(); setReady(false); desk(); place();
   store.flush();
-  if (!(await close())) return;
+  const id = now.id;
+  if (!(await close(piled() ? { to: 0.52, ms: 560, landing: () => toPile(id) } : {}))) return;
   now.off?.(); now = null;
   desk();
 }

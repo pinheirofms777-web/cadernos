@@ -111,6 +111,7 @@ function scrap(m) { m.g.traverse((o) => { o.geometry?.dispose(); for (const x of
 const quat = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180, "XYZ"));
 function onDesk() {                                                    // exactly over its picture on the desk
   const r = api.place(S.n.id), L = book.meta.lift[0];
+  if (r.front) return { x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h * 0.965, q: new THREE.Quaternion(), low: r.low };      // in the pile it lies facing you
   return { x: r.x + L.cx * r.size, y: r.y + (L.cy + 0.012) * r.size, h: 0.735 * r.size, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (-34 * Math.PI) / 180).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (-20 * Math.PI) / 180)) };
 }
 function inHand() {
@@ -129,7 +130,7 @@ function tick(now) {
   const dt = clamp((now - (S.t || now)) / 1000, 0, 0.05); S.t = now;
   if (S.move) {
     const { from, to, t0, ms, done } = S.move, k = clamp((now - t0) / ms), e = easeInOutCubic(k);
-    S.at = { x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e) - Math.sin(Math.PI * k) * (to.arc ?? 0), h: lerp(from.h, to.h, e), q: from.q.clone().slerp(to.q, e) };
+    S.at = { low: S.at.low, x: lerp(from.x, to.x, e), y: lerp(from.y, to.y, e) - Math.sin(Math.PI * k) * (to.arc ?? 0), h: lerp(from.h, to.h, e), q: from.q.clone().slerp(to.q, e) };
     if (k >= 1) { S.move = null; done(); if (!S) return; }
   }
   if (!S.down && (Math.abs(S.vx) > 0.02 || Math.abs(S.vy) > 0.02)) { turn(S.vx * dt, S.vy * dt); const f = Math.exp(-2.6 * dt); S.vx *= f; S.vy *= f; }
@@ -175,6 +176,13 @@ function tags(now) {
   lines.firstElementChild.setAttribute("d", d);
 }
 
+// Out of the pile and back into it: what lies under the next notebook stays hidden until it is clear of it.
+function slide(low, ms, out) {
+  if (low == null) return;
+  const shut = `inset(0 0 ${Math.max(0, innerHeight - low)}px 0)`, free = "inset(0 0 0 0)";
+  canvas.animate({ clipPath: out ? [shut, shut, free] : [free, shut, shut], offset: out ? [0, 0.12, 0.62] : [0.2, 0.86, 1] }, { duration: ms, easing: "linear", fill: "none" });
+}
+
 // ---------------------------------------------------------------- picking up, putting back, opening
 export async function pickUp(n, grip = null) {                         // grip: the pointer already dragging it
   if (S || ui.modal || book.state !== "shut") return;
@@ -184,7 +192,7 @@ export async function pickUp(n, grip = null) {                         // grip: 
   try {
     const slow = setTimeout(() => api.say("Preparando a visão 3D…", 0), 500);
     try { await warmSpin(); stage(); S.m = await build(n); } finally { clearTimeout(slow); if ($("say").textContent.startsWith("Preparando")) api.say(""); }
-  } catch { S = null; ui.modal--; return api.say("Não consegui montar a visão 3D neste aparelho."); }
+  } catch { S = null; ui.modal--; api.say("Não consegui montar a visão 3D neste aparelho."); return false; }
   S.user = new THREE.Quaternion(); S.at = onDesk(); turn(S.pre[0], S.pre[1]);
   R.scene.add(S.m.g);
   title.textContent = n.name; root.hidden = false;
@@ -192,14 +200,16 @@ export async function pickUp(n, grip = null) {                         // grip: 
   names.replaceChildren(...S.tags); lines.firstElementChild.setAttribute("d", "");
   frame(); paint(0); void root.offsetWidth; root.classList.add("on"); api.lifted(n.id);
   raf = requestAnimationFrame(tick);
-  await go({ ...inHand(), arc: 24 }, 560);
+  slide(S.at.low, 620, true);
+  await go({ ...inHand(), arc: S.at.low == null ? 24 : 130 }, S.at.low == null ? 560 : 620);
   if (!S) return;
   S.held = true; root.classList.add("held");
 }
 export async function putBack() {
   if (!S || S.leaving) return;
   S.leaving = true; S.held = false; root.classList.remove("held", "on");
-  await go({ ...onDesk(), whole: true, arc: 18 }, 480);
+  const home = onDesk(); slide(home.low, 520, false);
+  await go({ ...home, whole: true, arc: home.low == null ? 18 : 90 }, home.low == null ? 480 : 520);
   end();
 }
 function end() {
@@ -269,5 +279,6 @@ addEventListener("resize", () => { if (S?.held && !S.leaving) go(inHand(), 200);
 
 export function initSpin(a) {
   api = a;
+  $("spinMore").onclick = async () => { const id = S?.n.id; if (!id) return; await putBack(); api.more(id); };
   $("spinOpen").onclick = () => openAt(null); $("spinFlip").onclick = flip; $("spinBack").onclick = putBack;
 }

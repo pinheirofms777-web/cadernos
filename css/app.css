@@ -403,3 +403,29 @@ body.bar-side #notes button.chip { width: 29px; height: 30px; }
 #spin.held #spinTitle, #spin.held #spinBar, #spin.held #spinNames, #spin.held #spinLines { opacity: 1; }
 #spin:not(.held) .stag, #spin:not(.held) #spinBar { pointer-events: none; }
 @media (max-width: 699px) { .stag { max-width: 31vw; font-size: 16px; } }
+
+/* ================================================================ the pile, on a phone */
+#top { display: none; }
+#spinMore { display: none; }
+body.pile #top { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; max-width: 430px; height: 66px; flex: none; padding: 0 12px 0 22px; }
+#top h1 { margin: 0; font-size: 30px; font-weight: 400; line-height: 1.2; color: #f0e9d6; }
+#topNew { font: 34px/1 var(--hand); width: 52px; height: 52px; padding: 0; border: 0; background: none; color: #f0e9d6; cursor: pointer; }
+#topNew[hidden] { display: none; }
+body.pile #shelf { padding: max(8px, env(safe-area-inset-top)) 0 0; }
+body.pile #tiles { position: relative; display: block; flex: none; margin: 12px 0 0; }
+body.pile #foot { position: sticky; bottom: 0; z-index: 3; width: 100%; background: #121724; }
+.tile.card { position: absolute; left: 20px; width: auto; }
+.tile.card .cover { margin: 0; display: block; text-align: left; font: inherit; color: #f0e9d6; transition: transform 140ms; }
+.tile.card .cover:active { transform: translateY(-6px); }
+.skin { position: absolute; inset: 0; display: block; pointer-events: none; }
+.tile.card .skin { filter: drop-shadow(0 -5px 9px rgba(0, 0, 0, .38)); }
+.tile.card b { position: absolute; left: 26px; top: 24px; right: 78px; font-weight: 400; font-size: 27px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile.card small { position: absolute; left: 26px; top: 60px; font: 16px/1.3 var(--hand); color: #d9d2c0; }
+.tile.card .tan { color: #24150a; } .tile.card .tan small { color: #3a2410; }
+.tile.card u { position: absolute; right: -15px; width: 34px; border-radius: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, .4); }
+#fly { position: absolute; z-index: 4; }
+body.landing #book, body.landing #stamp { opacity: 0; }
+#dim.fade { transition: opacity 380ms; }
+body.pile #spinMore { display: block; }
+body.pile #spinBar { gap: 6px; } body.pile #spinBar button { padding: 0 17px; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .tile.card .cover { transition: none; } }

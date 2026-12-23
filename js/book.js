@@ -173,7 +173,7 @@ export function draw() {
   el.tailShut.style.opacity = 1 - clamp(q.f / 0.22);
   el.flat.style.setProperty("--tail", clamp((q.f - 0.5) / 0.4));
   book.onDraw?.(q, g);
-  el.dim.style.opacity = 0.72 * q.p;
+  el.dim.style.opacity = 0.72 * q.p; el.dim.classList.toggle("fade", book.t === 0);
   document.body.classList.toggle("is-open", book.state === "open");
   document.body.classList.toggle("is-shut", book.state === "shut");
   document.body.classList.toggle("bar-side", g.side);
@@ -197,10 +197,12 @@ export async function open({ hovered = false, ms = 1000, from = 0 } = {}) {   //
   return true;
 }
 
-export async function close({ ms = 850 } = {}) {
+// to: 0.52 stops with the book shut and facing front, still held up; landing() then carries it to its place in the pile.
+export async function close({ ms = 850, to = 0, landing = null } = {}) {
   if (book.state !== "open") return false;
   book.hoverStart = 0;                                          // always land on the resting rect
-  await run(0, ms);
+  await run(to, ms);
+  if (landing) { const done = landing(); book.t = 0; draw(); await done; }
   book.state = "shut";
   el.book.classList.remove("busy");
   draw();
