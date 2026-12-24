@@ -1,13 +1,17 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+:root { --night: #121724; --top: 0px; }                /* --night: one plain colour behind everything, the same the system gives its own bar */
+/* Installed on an iPhone or iPad, the system blurs the first 40 points of the page (iOS 26). Nothing is put there: the page starts --top down. */
+@supports (-webkit-touch-callout: none) { @media (display-mode: standalone) { :root { --top: calc(env(safe-area-inset-top, 0px) + 40px); } } @media (display-mode: standalone) and (max-width: 699px) { :root { --top: calc(env(safe-area-inset-top, 0px) + 24px); } } }
+#edge { position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: var(--top); background-color: var(--night); pointer-events: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); }
 :root { --hand: "Mansalva", "Noteworthy", "Bradley Hand", cursive; }
 body { font: 13px/1.4 var(--hand); color: #e9e2cf;
   user-select: none; -webkit-user-select: none; }
 
 /* the desk: the page's own in a browser, the real desktop in the installed app */
 #desk { position: fixed; inset: 0; overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 35%, #262d42 0%, #1a2032 55%, #121724 100%); }
+  background: var(--night); }
 body.overlay #desk { background: transparent; }
-#dim { position: absolute; inset: 0; background: #05070c; opacity: 0; pointer-events: none; }
+#dim { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; }
 
 /* ---------- the shut book: rendered frames */
 #book { position: absolute; outline: none; cursor: pointer; z-index: 2; }
@@ -173,11 +177,11 @@ html, body { position: fixed; inset: 0; overscroll-behavior: none; touch-action:
 body { font-size: 16px; -webkit-tap-highlight-color: transparent; }
 button { -webkit-tap-highlight-color: transparent; }
 #desk { isolation: isolate; overflow: clip; }
-body:not(.bar-side) #bar { background: #0b0f19; }
+body:not(.bar-side) #bar { background: var(--night); }
 #book { cursor: default; }
 body.is-shut #book, body.is-shut #flat { display: none; }
 #shelf { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center;
-  box-sizing: border-box; padding: clamp(12px, 4vh, 48px) 8px 20px; }
+  box-sizing: border-box; padding: calc(var(--top) + clamp(12px, 4vh, 48px)) 8px 20px; }
 body.is-open #shelf { visibility: hidden; }
 #tiles { margin: auto 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px clamp(0px, 2.4vw - 12px, 34px); max-width: 1360px; }
 .tile { position: relative; width: calc(var(--s) * .82); }
@@ -213,7 +217,7 @@ body.is-open #shelf { visibility: hidden; }
 .stamp.red { color: rgba(255, 235, 225, .42); }
 
 /* ================================================================ tools */
-#bar { position: fixed; z-index: 12; display: flex; opacity: 0; pointer-events: none; transition: opacity 200ms; left: 0; right: 0; top: 0; height: 52px; justify-content: center; gap: 2px; }
+#bar { position: fixed; z-index: 12; display: flex; opacity: 0; pointer-events: none; transition: opacity 200ms; left: 0; right: 0; top: var(--top); height: 52px; justify-content: center; gap: 2px; }
 body:not(.is-open) #bar { visibility: hidden; }
 body.is-open #bar { opacity: 1; pointer-events: auto; }
 #bar button { width: 56px; flex: 0 1 56px; min-width: 0; white-space: nowrap; height: 52px; padding: 0; border: 0; border-radius: 12px; background: none; color: #d9cfb4; cursor: pointer; font: 12px/1.1 var(--hand);
@@ -222,14 +226,14 @@ body.is-open #bar { opacity: 1; pointer-events: auto; }
 #bar button.on { background: rgba(233, 226, 207, .14); color: #fff; }
 #bar button:disabled { opacity: .3; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-body.bar-side #bar { flex-direction: column; left: 10px; right: auto; top: 0; bottom: 0; height: auto; gap: 6px; }
+body.bar-side #bar { flex-direction: column; left: 10px; right: auto; top: var(--top); bottom: 0; height: auto; gap: 6px; }
 body.bar-side #bar button { width: 58px; height: 58px; flex: none; }
 #tool-mark.on svg { fill: #b3463d; stroke: #b3463d; }
 #bar button:focus-visible, #fmt button:focus-visible, #sheet button:focus-visible, .tile .more:focus-visible, #binOpen:focus-visible, #cloud:focus-visible { outline: 2px solid #f0e1b4; outline-offset: 1px; }
 
 #fmt { position: fixed; z-index: 13; background: #f7f0dd; color: #1d2440; box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .06); }
 #fmt[hidden] { display: none; }
-#fmt { left: 0; right: 0; top: 52px; height: 46px; display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; }
+#fmt { left: 0; right: 0; top: calc(var(--top) + 52px); height: 46px; display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; }
 #fmt::-webkit-scrollbar { display: none; }
 #fmt .grp { display: flex; flex: none; align-items: center; padding: 0 8px; border-right: 1px dashed rgba(29, 36, 64, .25); }
 #fmt .grp > span { display: none; }
@@ -245,7 +249,7 @@ body.bar-side #fmt .grp > span { display: block; width: 100%; color: #9c2f28; fo
 body.bar-side #fmt button { height: 36px; min-width: 36px; padding: 0 7px; }
 
 /* ================================================================ slips of paper: a notebook's own sheet, the bin */
-#sheet { position: fixed; inset: 0; z-index: 30; background: rgba(5, 7, 12, .62); display: grid; place-items: center; overflow: auto; overscroll-behavior: contain; }
+#sheet { position: fixed; inset: 0; box-sizing: border-box; padding-top: var(--top); z-index: 30; background: rgba(18, 23, 36, .8); display: grid; place-items: center; overflow: auto; overscroll-behavior: contain; }
 #sheet[hidden] { display: none; }
 #sheetIn { display: flex; align-items: center; justify-content: center; gap: 24px; width: min(860px, 100%); padding: 12px 16px; box-sizing: border-box; }
 #sheetIn .show { flex: none; position: relative; width: min(380px, 42vw); aspect-ratio: 1; }
@@ -285,7 +289,7 @@ body.bar-side #fmt button { height: 36px; min-width: 36px; padding: 0 7px; }
 @keyframes bookbump { 0%, 100% { transform: translate(0, 0) scale(1) } 35% { transform: translate(0, 3px) scale(.993) } }
 #zoom { position: fixed; inset: 0; z-index: 40; }
 #zoom[hidden] { display: none; }
-#zDim { position: absolute; inset: 0; background: #05070c; opacity: 0; }
+#zDim { position: absolute; inset: 0; background: var(--night); opacity: 0; }
 #zCard { position: absolute; box-sizing: border-box; background: #fff; padding: 10px; box-shadow: 0 18px 60px rgba(0, 0, 0, .5); }
 #zImg { display: block; width: 100%; height: 100%; }
 #zNote { position: absolute; left: 50%; translate: -50% 0; opacity: 0; }
@@ -344,7 +348,7 @@ body.whole #ribHit { pointer-events: none !important; }
 #notes { position: fixed; z-index: 13; left: 0; right: 0; top: var(--notes-top, 50%); bottom: 0; box-sizing: border-box; padding: 12px 16px 16px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
   background: #f7f0dd; color: #1d2440; font-size: 18px; line-height: 1.25; box-shadow: 0 -8px 30px rgba(0, 0, 0, .4); --u: 9px; }
 #notes[hidden] { display: none; }
-body.naming:not(.bar-side) #notes { top: 52px; bottom: 45%; }
+body.naming:not(.bar-side) #notes { top: calc(var(--top) + 52px); bottom: 45%; }
 body.bar-side #notes { left: 80px; right: auto; top: 50%; bottom: auto; translate: 0 -50%; width: 236px; max-height: 90vh; rotate: -.4deg; border-radius: 3px; padding: 12px 14px; font-size: 17px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
 #notes button:not(.tabbed) { background: none; }
 #notes button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; min-height: 44px; }
@@ -383,12 +387,12 @@ body.bar-side #notes button.chip { width: 29px; height: 30px; }
 #spin { position: fixed; inset: 0; z-index: 20; touch-action: none; cursor: grab; overflow: hidden; }
 #spin:active { cursor: grabbing; }
 #spin[hidden] { display: none; }
-#spin::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 420ms; background: linear-gradient(#121724, rgba(18, 23, 36, 0) 110px), #0a0d16; }
+#spin::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 420ms; background: var(--night); }
 #spin.on::before { opacity: 1; }
 #spinView { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #spinLines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #spinLines path { fill: none; stroke: rgba(243, 236, 217, .5); stroke-width: 1; }
-#spinTitle { position: absolute; z-index: 1; top: 14px; left: 16px; right: 16px; text-align: center; font-size: 26px; line-height: 1.2; color: #f3ecd9; pointer-events: none; }
+#spinTitle { position: absolute; z-index: 1; top: calc(var(--top) + 14px); left: 16px; right: 16px; text-align: center; font-size: 26px; line-height: 1.2; color: #f3ecd9; pointer-events: none; }
 #spinNames { position: absolute; inset: 0; pointer-events: none; }
 .stag { position: absolute; left: 0; top: 0; height: 34px; max-width: min(220px, 34vw); padding: 0; border: 0; background: none; font: 17px/1 var(--hand); color: #1d2440; pointer-events: auto; cursor: pointer; display: grid; place-items: center; transition: opacity 160ms; }
 .stag span { display: block; max-width: 100%; box-sizing: border-box; padding: 6px 9px; border-radius: 3px; background: #f7f0dd; border-left: 6px solid var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); line-height: 1.1; }
@@ -411,9 +415,9 @@ body.pile #top { display: flex; align-items: center; justify-content: space-betw
 #top h1 { margin: 0; font-size: 30px; font-weight: 400; line-height: 1.2; color: #f0e9d6; }
 #topNew { font: 34px/1 var(--hand); width: 52px; height: 52px; padding: 0; border: 0; background: none; color: #f0e9d6; cursor: pointer; }
 #topNew[hidden] { display: none; }
-body.pile #shelf { padding: max(8px, env(safe-area-inset-top)) 0 0; }
+body.pile #shelf { padding: calc(var(--top) + 8px) 0 0; }
 body.pile #tiles { position: relative; display: block; flex: none; margin: 12px 0 0; }
-body.pile #foot { position: sticky; bottom: 0; z-index: 3; width: 100%; background: #121724; }
+body.pile #foot { position: sticky; bottom: 0; z-index: 3; width: 100%; background: var(--night); }
 .tile.card { position: absolute; left: 20px; width: auto; }
 .tile.card .cover { margin: 0; display: block; text-align: left; font: inherit; color: #f0e9d6; transition: transform 140ms; }
 .tile.card .cover:active { transform: translateY(-6px); }
@@ -452,12 +456,12 @@ body.bar-side #notes .nline.low { flex-wrap: wrap; justify-content: flex-start; 
 /* ================================================================ writing by hand */
 .page .ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 body:not(.can-ink) #tool-ink { display: none; }
-#ink { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #0a0d16; color: #f3ecd9; font: 14px/1.3 "Inter", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+#ink { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--night); color: #f3ecd9; font: 14px/1.3 "Inter", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
   --panel: #1b2236; --line: #333d5a; --txt: #f3ecd9; --mut: #a3a9bb; --m2: #cfd3df; --sel: #37426a; --bg: #11172a; }
 #ink[hidden] { display: none; }
 #ink button { font-family: inherit; cursor: pointer; }
 #ink button:focus-visible { outline: 2px solid #f0e1b4; outline-offset: 1px; }
-.itop { display: flex; align-items: center; gap: 6px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; position: relative; z-index: 6; }
+.itop { display: flex; align-items: center; gap: 6px; padding: calc(var(--top) + 6px) 10px 6px; position: relative; z-index: 6; }
 .idone { flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #f4ecd8; color: #1d2440; font-size: 15px; font-weight: 600; }
 .inav { flex: none; display: flex; align-items: center; gap: 2px; font-size: 14px; } .inav span { min-width: 58px; text-align: center; }
 .inav button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 26px; line-height: 1; } .inav button:disabled { opacity: .3; }

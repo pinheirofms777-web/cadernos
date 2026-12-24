@@ -1,7 +1,7 @@
 // A notebook in the hand: lifted off the desk as a solid thing, turned any way round, its sticky tabs standing out of the
 // very leaves they are stuck to, each with its name beside it. The same cover picture as everywhere else, on a real shape.
 // World units are screen pixels at the depth of the book; the book itself is modelled 1 high, facing the eye.
-import { $, make, clamp, lerp, easeInOutCubic, wait, phone, ui } from "./util.js";
+import { $, make, clamp, lerp, easeInOutCubic, wait, phone, ui, topGap } from "./util.js";
 import { book, geometry } from "./book.js";
 import { TINT } from "./tabs.js";
 
@@ -115,8 +115,8 @@ function onDesk() {                                                    // exactl
   return { x: r.x + L.cx * r.size, y: r.y + (L.cy + 0.012) * r.size, h: 0.735 * r.size, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (-34 * Math.PI) / 180).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (-20 * Math.PI) / 180)) };
 }
 function inHand() {
-  const w = innerWidth, h = innerHeight, some = S.m.marks.length > 0, tall = phone() ? Math.min((h - 170) * 0.8, w * 0.98) : Math.min((h - 150) * 0.86, w * 0.6);
-  return { x: w / 2, y: 56 + (h - 56 - 76) / 2, h: tall, q: quat(12, some ? -36 : -26, 0) };
+  const T = topGap(), w = innerWidth, h = innerHeight - T, some = S.m.marks.length > 0, tall = phone() ? Math.min((h - 170) * 0.8, w * 0.98) : Math.min((h - 150) * 0.86, w * 0.6);
+  return { x: w / 2, y: T + 56 + (h - 56 - 76) / 2, h: tall, q: quat(12, some ? -36 : -26, 0) };
 }
 function go(to, ms) {                                                  // carry it from where it is; what the finger has turned is part of that
   const from = { ...S.at, q: S.at.q.clone() };

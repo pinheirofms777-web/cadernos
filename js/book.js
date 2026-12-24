@@ -1,6 +1,6 @@
 // The book as an object: rendered frames while it lifts off the desk, then a flat CSS book whose cover swings.
 // One pose function, t 0 (shut on the desk) to 1 (open, filling the stage).
-import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone } from "./util.js";
+import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap } from "./util.js";
 
 const FRAMES = 20;
 
@@ -96,7 +96,7 @@ export async function loadArt(color) {
 // Everything that depends on the stage size.
 export const BAR = 56;                                          // px kept for the tools when they lie along the top
 export function geometry() {
-  const w = innerWidth, h = book.frozen || innerHeight, O = book.meta.open, C = book.meta.cover;
+  const T = topGap(), w = innerWidth, h = (book.frozen || innerHeight) - T, O = book.meta.open, C = book.meta.cover;
   const mid = (b) => b.x + b.w / 2;
   let H = Math.min(h * 1.05, (w * 0.94) / 0.74 / 1.5), W = 1.5 * H, oL = (w - W) / 2, oT = (h - H) / 2;
   const poke = book.tabs ? 0.05 : 0, bw = O.book.w + poke;      // what the tabs add to the book's width
@@ -121,7 +121,7 @@ export function geometry() {
     const W0 = Math.min((w * 0.98) / (O.book.w + 0.1), (1.5 * (h - BAR) * 0.46) / 0.84), k = book.wide;
     W = lerp(W, W0, k); H = W / 1.5; oL = lerp(oL, (w - W0) / 2, k); oT = lerp(oT, BAR + 6 - 0.05 * (W0 / 1.5), k);
   }
-  oT += book.shift;
+  oT += book.shift + T;
   const gx = O.leftPage.x + O.leftPage.w;
   const dx = (gx - 0.007 - C.closed.x) * W;                    // shut-cover image, its spine on the gutter (over the ribbon)
   const slide0 = w / 2 - (oL + dx + mid(C.closed) * W);        // ...then slid so the shut book is centred

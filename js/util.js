@@ -10,6 +10,9 @@ export const frame = () => new Promise((r) => requestAnimationFrame(r));
 export const phone = () => innerWidth < 700;
 export const deviceWord = () => (phone() || matchMedia("(pointer: coarse)").matches ? "device" : "computer");
 export const coarse = () => matchMedia("(pointer: coarse)").matches;
+// What the system keeps of the top of the page (css --top): nothing is laid out there.
+let above = -1; addEventListener("resize", () => { above = -1; }, true);
+export const topGap = () => (above < 0 ? (above = $("edge").offsetHeight) : above);
 export const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

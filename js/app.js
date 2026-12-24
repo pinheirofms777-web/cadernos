@@ -1,5 +1,5 @@
 // Cadernos. A desk with notebooks on it; one can be picked up, opened and written in, then put back in its place.
-import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone } from "./util.js";
+import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone, topGap } from "./util.js";
 import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, open, close } from "./book.js";
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
@@ -86,7 +86,7 @@ function desk(dropped = "") {
 const face = (w) => { const C = book.meta.cover.closed, iw = w / C.w; return { w, h: Math.round((C.h * iw) / 1.5), iw, ih: iw / 1.5, x: C.x * iw, y: C.y * (iw / 1.5) }; };
 function heap(dropped) {
   const all = alive(), W = Math.min(innerWidth, 430), f = face(W - 46), y = $("shelf").scrollTop;
-  const room = innerHeight - 78 - 64, step = Math.round(clamp((room - f.h * 0.52) / Math.max(1, all.length - 1), 86, 132));
+  const room = innerHeight - topGap() - 78 - 64, step = Math.round(clamp((room - f.h * 0.52) / Math.max(1, all.length - 1), 86, 132));
   tiles.style.cssText = `width:${W}px;height:${all.length ? step * (all.length - 1) + f.h : 200}px`;
   tiles.replaceChildren(...all.map((n, i) => {
     const c = cover(n.cover), t = make("div", "tile card"), b = make("button", "cover"), skin = make("i", "skin"), count = n.pages.filter(Boolean).length, tabs = [...(n.tabs || [])].sort((a, z) => a.y - z.y);

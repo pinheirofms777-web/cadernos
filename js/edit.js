@@ -1,5 +1,5 @@
 // Writing on the open notebook: text, its look, pictures, undo, and what happens when a page is full.
-import { $, make, tween, wait, clamp, lerp, easeInOutCubic, easeOutBack, ui, phone, coarse } from "./util.js";
+import { $, make, tween, wait, clamp, lerp, easeInOutCubic, easeOutBack, ui, phone, coarse, topGap } from "./util.js";
 import { book, draw, geometry, BAR } from "./book.js";
 import { pages, slots, pageAt, idAt, elAt, sync, show, filled, textOf, picEl, clean, markSpread, ribbon } from "./pages.js";
 import { flipTo, whenIdle, turning, settled, onLand } from "./turn.js";
@@ -375,7 +375,7 @@ function keepClear() {
   let q = [...s.getRangeAt(0).getClientRects()].pop();
   if (!q) { const n = s.focusNode, e = n.nodeType === 1 ? n.childNodes[s.focusOffset] || n : n.parentElement; q = (e.getBoundingClientRect ? e : n.parentElement).getBoundingClientRect(); if (e === d) q = { top: q.top, bottom: q.top + 24 }; }
   const full = book.frozen || innerHeight, seen = Math.min(innerHeight, visualViewport?.height || innerHeight);
-  const floor = seen < full * 0.86 ? seen : full * 0.52, roof = (top ? BAR : 8) + strip + 6;
+  const floor = seen < full * 0.86 ? seen : full * 0.52, roof = topGap() + (top ? BAR : 8) + strip + 6;
   const y0 = q.top - book.shift, y1 = q.bottom - book.shift, now = shiftTo;
   if (y0 + now >= roof && y1 + now <= floor - 14) return;
   slide(y1 + strip <= floor - 14 && y0 + strip >= roof ? strip : roof + (floor - roof) * 0.45 - y1);
