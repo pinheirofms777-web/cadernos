@@ -314,7 +314,7 @@ initRibbon({
 });
 addEventListener("cad-spread", () => { buttons(); if (!turning()) drawTabs(); });
 pages.flags = flags;
-initTabs({ page: () => pageInView(), pan: panTo, say, save: setTabs,
+initTabs({ page: () => pageInView(), pan: panTo, say, save: setTabs, synced: () => !!pwa.connected(),
   opened(on) { $("tool-tabs").classList.toggle("on", on); if (on) toggleFormat(false); makeRoom(on && document.body.classList.contains("bar-side")); } });
 
 // ---------------------------------------------------------------- a notebook's own slip: new, or changing one

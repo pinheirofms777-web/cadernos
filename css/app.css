@@ -442,3 +442,9 @@ body.pile.carrying #foot { z-index: 10; }
 .slip .spot { min-width: 64px; text-align: center; }
 .slip button:disabled { opacity: .35; cursor: default; }
 @media (prefers-reduced-motion: reduce) { body.carrying .tile { transition: none; } }
+/* ================================================================ a post-it whose page goes to Eco */
+#notes .eco { display: block; width: 100%; text-align: left; font-size: 16px; color: #1d2440; opacity: .75; }
+#notes .eco::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 9px; border: 1.5px solid currentColor; border-radius: 50%; vertical-align: -1px; }
+#notes .eco.on { opacity: 1; } #notes .eco.on::before { background: #2456a6; border-color: #2456a6; }
+#notes .goto em { font-style: normal; font-size: 13px; line-height: 1; padding: 4px 7px; border-radius: 9px; background: #2456a6; color: #fff; }
+body.bar-side #notes .nline.low { flex-wrap: wrap; justify-content: flex-start; }

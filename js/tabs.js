@@ -1,6 +1,6 @@
 // Sticky tabs along the edge of the pages. Each is stuck to one page and pokes out past the paper, so all of them show
 // whatever page is open: those of the pages already turned on the left, those still to come on the right. A tap goes there.
-// A tab is { id, p: page index, y: 0..1 down the page, c: colour, t: name }, kept with the notebook.
+// A tab is { id, p: page index, y: 0..1 down the page, c: colour, t: name, e: 1 when its page goes to Eco }, kept with the notebook.
 import { $, make, clamp, lerp, easeInOutCubic, tween, ui, phone, wait } from "./util.js";
 import { book, draw, geometry, quad } from "./book.js";
 import { pages } from "./pages.js";
@@ -153,11 +153,15 @@ function rows() {
       f.onblur = () => { clearTimeout(f.t); keep(); };
       f.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { f.blur(); editing = ""; drawTabs(); } };
       const top = make("div", "nline"); top.append(chip, f, btn("quiet", "pronto", "", () => { editing = ""; drawTabs(); }));
-      const low = make("div", "nline"); low.append(dots(t.c, (c) => save(list().map((x) => (x.id === t.id ? { ...x, c } : x)))), btn("danger", "tirar", "Tirar este post-it", () => {
+      const low = make("div", "nline low"); low.append(dots(t.c, (c) => save(list().map((x) => (x.id === t.id ? { ...x, c } : x)))), btn("danger", "tirar", "Tirar este post-it", () => {
         editing = ""; save(list().filter((x) => x.id !== t.id)); api.say("Post-it tirado.", 6000, "desfazer", () => save([...list(), t])); }));
-      r.append(top, low);
+      const eco = btn("eco" + (t.e ? " on" : ""), t.e ? "vai para o Eco" : "mandar para o Eco", "", () => {
+        const e = t.e ? undefined : 1; save(list().map((x) => { if (x.id !== t.id) return x; const { e: _, ...o } = x; return e ? { ...o, e } : o; }));
+        api.say(e ? (api.synced() ? "Esta página vai virar nota no Eco." : "Marcado. Para chegar ao Eco, conecte a sincronização na mesa.") : "O Eco não recebe mais as mudanças desta página. A nota que já está lá continua.", 5000); });
+      eco.setAttribute("aria-pressed", !!t.e);
+      r.append(top, low, eco);
     } else {
-      const b = btn("goto", "", `Ir para ${say(t)}, página ${t.p + 1}`, () => go(t.p)); b.append(chip, make("span", t.t ? "" : "none", say(t)));
+      const b = btn("goto", "", `Ir para ${say(t)}, página ${t.p + 1}`, () => go(t.p)); b.append(chip, make("span", t.t ? "" : "none", say(t))); if (t.e) b.append(make("em", "", "Eco"));
       if (t.p >> 1 === pages.spread) b.classList.add("here");
       r.append(b, btn("quiet", "editar", `Editar ${say(t)}`, () => { editing = t.id; rows(); }));
     }
