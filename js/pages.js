@@ -73,7 +73,7 @@ function fill(el, p) {
 export function mark(el, p) {                         // the date in the corner, the hint on a new notebook
   el._p = p;
   const d = p?.at && filled(p) ? new Date(p.at) : null;
-  el.querySelector(".when").textContent = d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : ""}` : "";
+  el.querySelector(".when").textContent = d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : "";
   el.querySelector(".doc").classList.toggle("fresh", +el.dataset.i === 0 && !textOf(p?.html) && !p?.pics?.length && lastFilled() < 0);
 }
 function build(i) {
