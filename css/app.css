@@ -33,7 +33,7 @@ body.overlay #desk { background: transparent; }
 /* ---------- the flat book: two halves of the open render and a cover that swings on the spine */
 #flat { position: absolute; z-index: 3; perspective: 2600px; visibility: hidden; pointer-events: none; }
 body.is-open #flat { pointer-events: auto; }
-#flat { touch-action: none; }
+#flat { touch-action: none; transform-origin: 0 0; }
 #flat > div, #leaf > div { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; }
 #base { background-image: var(--plain); clip-path: inset(0 0 var(--bb-r) var(--gx)); isolation: isolate; }
 /* The ribbon keeps your place: it lies on the latest spread, and pages turn over it and off it.
@@ -228,6 +228,16 @@ body.is-open #bar { opacity: 1; pointer-events: auto; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 body.bar-side #bar { flex-direction: column; left: 10px; right: auto; top: var(--top); bottom: 0; height: auto; gap: 6px; }
 body.bar-side #bar button { width: 58px; height: 58px; flex: none; }
+body.near #bar { background: var(--night); }
+body.near.bar-side #bar { left: 0; width: 78px; align-items: center; }
+#zchip { position: fixed; z-index: 11; right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; background: var(--night); color: #f3ecd9; font: 16px/1 var(--hand); }
+#zchip[hidden], body:not(.is-open) #zchip, body.noting:not(.bar-side) #zchip { display: none; }
+#zchip b { min-width: 46px; text-align: center; font-weight: normal; }
+#zchip button { min-width: 40px; height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+#zchip button:focus-visible { outline: 2px solid #f0e1b4; border-radius: 12px; }
+#zchip button:last-child { border-left: 1px solid rgba(243, 236, 217, .2); padding: 0 12px; }
+@media (max-width: 699px) { #tool-zoom { display: none !important; } }
+@media (max-height: 740px) { body.bar-side #bar { gap: 2px; } body.bar-side #bar button { height: 52px; } }
 #tool-mark.on svg { fill: #b3463d; stroke: #b3463d; }
 #bar button:focus-visible, #fmt button:focus-visible, #sheet button:focus-visible, .tile .more:focus-visible, #binOpen:focus-visible, #cloud:focus-visible { outline: 2px solid #f0e1b4; outline-offset: 1px; }
 

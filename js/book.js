@@ -12,6 +12,7 @@ export const book = {
   tabs: false, wide: 0, onDraw: null,    // tabs: some stick out past the pages and need room; wide: 1 when a small screen shows the whole book
   shift: 0, frozen: 0,                   // while writing: moved up clear of the keyboard; the height the page had before it
   pan: 1,                                // on a phone, which page is in view: 0 the left one, 1 the right one
+  zoom: { k: 1, cx: 0.5, cy: 0.5 }, live: "",     // how close the page is, and which point of the book is in the middle; live: the stretch while fingers move
   t: 0, state: "shut",                   // shut | moving | open
   hoverStart: 0,                         // 1 when the motion began from the hovered pose
 };
@@ -95,7 +96,7 @@ export async function loadArt(color) {
 
 // Everything that depends on the stage size.
 export const BAR = 56;                                          // px kept for the tools when they lie along the top
-export function geometry() {
+export function geometry(near = book.zoom) {
   const T = topGap(), w = innerWidth, h = (book.frozen || innerHeight) - T, O = book.meta.open, C = book.meta.cover;
   const mid = (b) => b.x + b.w / 2;
   let H = Math.min(h * 1.05, (w * 0.94) / 0.74 / 1.5), W = 1.5 * H, oL = (w - W) / 2, oT = (h - H) / 2;
@@ -121,12 +122,24 @@ export function geometry() {
     const W0 = Math.min((w * 0.98) / (O.book.w + 0.1), (1.5 * (h - BAR) * 0.46) / 0.84), k = book.wide;
     W = lerp(W, W0, k); H = W / 1.5; oL = lerp(oL, (w - W0) / 2, k); oT = lerp(oT, BAR + 6 - 0.05 * (W0 / 1.5), k);
   }
-  oT += book.shift + T;
+  // brought close: the point asked for goes to the middle, as far as the edges of the book allow
+  const view = { x0: side ? lerp(78, 326, book.slip) : 0, x1: w, y0: side ? 0 : BAR, y1: h }, k = near.k;
+  if (k > 1) {
+    const one = phone(), B = one ? (book.pan >= 0.5 ? O.rightPage : O.leftPage) : { x: O.book.x - poke / 2, y: O.book.y, w: bw, h: O.book.h };
+    const along = (at, size, b, n, v0, v1, c) => {
+      const lo = v0, hi = v1, far = n * size * k, l = (v0 + v1) / 2 + (b - c) * size * k;
+      return (far > hi - lo ? clamp(l, hi - far, lo) : clamp(at + (b + n / 2) * size - far / 2, lo, hi - far)) - b * size * k;
+    };
+    const px = one && book.tabs ? 32 : 12;
+    oL = along(oL, W, B.x, B.w, view.x0 + px, view.x1 - px, near.cx); oT = along(oT, H, B.y, B.h, view.y0 + 10, view.y1 - 14, near.cy); W *= k; H *= k;
+  }
+  const cx = ((view.x0 + view.x1) / 2 - oL) / W, cy = ((view.y0 + view.y1) / 2 - oT) / H;
+  oT += book.shift + T; view.y0 += T + book.shift; view.y1 += T + book.shift;
   const gx = O.leftPage.x + O.leftPage.w;
   const dx = (gx - 0.007 - C.closed.x) * W;                    // shut-cover image, its spine on the gutter (over the ribbon)
   const slide0 = w / 2 - (oL + dx + mid(C.closed) * W);        // ...then slid so the shut book is centred
   const px = (b) => ({ x: oL + b.x * W, y: oT + b.y * H, w: b.w * W, h: b.h * H });
-  return { W, H, oL, oT, dx, slide0, side, book: px(O.book), left: px(O.leftPage), right: px(O.rightPage) };
+  return { W, H, oL, oT, dx, slide0, side, k, cx, cy, view, book: px(O.book), left: px(O.leftPage), right: px(O.rightPage) };
 }
 
 export function pose(t) {
@@ -164,7 +177,7 @@ export function draw() {
   if (C) el.stampFlat.style.transform = quad(C.map(([x, y]) => [x * g.W, y * g.H]));
   const fs = el.flat.style;
   fs.left = g.oL + "px"; fs.top = g.oT + "px"; fs.width = g.W + "px"; fs.height = g.H + "px";
-  fs.transform = `translate(${g.slide0 * (1 - q.f)}px, ${-q.arc}px)`;
+  fs.transform = book.live || `translate(${g.slide0 * (1 - q.f)}px, ${-q.arc}px)`;
   fs.opacity = q.flat; fs.visibility = q.flat > 0 ? "visible" : "hidden";
   fs.setProperty("--dx", g.dx + "px");
   fs.setProperty("--u", g.W / 100 + "px");                      // everything on the pages is sized in these
@@ -176,7 +189,7 @@ export function draw() {
   el.dim.style.opacity = 0.72 * q.p; el.dim.classList.toggle("fade", book.t === 0);
   document.body.classList.toggle("is-open", book.state === "open");
   document.body.classList.toggle("is-shut", book.state === "shut");
-  document.body.classList.toggle("bar-side", g.side);
+  document.body.classList.toggle("bar-side", g.side); document.body.classList.toggle("near", g.k > 1);
 }
 
 async function run(to, ms) {

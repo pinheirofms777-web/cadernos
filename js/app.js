@@ -3,10 +3,11 @@ import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone, to
 import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, open, close } from "./book.js";
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
-import { whenIdle, settled, flip, flipTo, turning, onStep, debug as turnDebug } from "./turn.js";
+import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
 import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, putInk, lookAt, makeRoom, buttons, FONTS, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
+import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
 import * as pwa from "./pwa.js";
 import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk } from "./ink.js";
 import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
@@ -248,7 +249,7 @@ async function openNotebook(id, { page = null, lead = null } = {}) {      // lea
   now = { id, off: null, first: true };
   dress(n); stamp(); placePages(); place();
   setNotebook(n, saved ? saved >> 1 : 0);
-  resetNotes(); drawTabs(); clearHistory(); rest();
+  resetNotes(); plain(); drawTabs(); clearHistory(); rest();
   book.pan = panAim = saved ? saved % 2 : 0;
   const slow = setTimeout(() => say("Buscando suas páginas…", 0), 6000);
   const offInk = store.watchInk(id, (rows) => {
@@ -287,7 +288,7 @@ async function closeNotebook() {
   if (book.state !== "open" || ui.modal) return;
   activeDoc()?.blur(); pick(null); const slip = book.slip || book.wide; toggleFormat(false); if (notesOpen()) openNotes(false, pageInView() % 2); if (slip) await wait(380);
   prefs.set("at." + now.id, pageInView());
-  await settled();
+  await settled(); await fit(); await settled(); plain();
   rest(); setReady(false); desk(); place();
   store.flush();
   const id = now.id;
@@ -299,7 +300,7 @@ addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!sheet.hidden) return shutSheet();
   if (ui.modal) return;
-  if (notesOpen()) openNotes(false, pageInView() % 2); else if (picked()) pick(null); else if (activeDoc()) activeDoc().blur(); else closeNotebook();
+  if (notesOpen()) openNotes(false, pageInView() % 2); else if (picked()) pick(null); else if (activeDoc()) activeDoc().blur(); else if (zoomed()) fit(); else closeNotebook();
 });
 // A click on the desk closes the book, but only a plain click that both starts and ends clear of it; while writing, it only puts the pen down.
 const clearOfBook = (x, y) => { const b = geometry().book, pad = phone() ? 2 : b.w * 0.03; return x < b.x - pad || x > b.x + b.w + pad || y < b.y - pad || y > b.y + b.h + pad; };
@@ -330,7 +331,15 @@ initInk({
   opened(on, i) { pwa.hold(on); if (on) return; store.flush(); sync(); drawTabs(); buttons(); lookAt(i); book.pan = panAim = i % 2; draw(); },
 });
 initTabs({ page: () => pageInView(), pan: panTo, say, save: setTabs, synced: () => !!pwa.connected(),
-  opened(on) { $("tool-tabs").classList.toggle("on", on); if (on) toggleFormat(false); makeRoom(on && document.body.classList.contains("bar-side")); } });
+  opened(on) { if (on && !document.body.classList.contains("bar-side")) plain(); $("tool-tabs").classList.toggle("on", on); if (on) toggleFormat(false); makeRoom(on && document.body.classList.contains("bar-side")); } });
+
+onClose((d) => zoomed() && (turnTo(d), true));
+initZoom({
+  leaf(i) { activeDoc()?.blur(); pick(null); if (i >> 1 !== pages.spread) show(i >> 1); lookAt(i); panRun++; book.pan = panAim = i % 2; },
+  // what a finger may still take hold of while the page is close: the writing it is in, a picture already chosen, tabs, the ribbon, the tools
+  kept: (e) => !!e.target.closest(".tab, .flag, .picbar, .grip, #tailHit, #ribHit, button") || !!(picked() && e.target.closest(".pic")?.dataset.id === picked()) || (!!e.target.closest(".doc") && (e.pointerType === "mouse" || e.target.closest(".doc") === activeDoc())),
+  changed(on) { const b = $("tool-zoom"); b.classList.toggle("on", on); b.lastChild.textContent = on ? "inteira" : "zoom"; },
+});
 
 // ---------------------------------------------------------------- a notebook's own slip: new, or changing one
 function shutSheet() { if (sheet.hidden) return; sheet.hidden = true; sheetIn.replaceChildren(); ui.modal--; }

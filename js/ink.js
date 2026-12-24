@@ -318,8 +318,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ik]');if(!
 addEventListener('resize',()=>{if(document.getElementById('ivp'))ivLayout()});
 document.addEventListener('pointerdown',e=>{if(IK.pop&&!e.target.closest('#itb')){IK.pop='';inkTbRef()}},true);
 // ---------------------------------------------------------------- the ink on a page of the notebook, as it lies there
-export function drawInk(c, k) {
-  const w = 1100; c.width = w; c.height = Math.round((w * IH) / IW);
+export function drawInk(c, k, w = 1100) {
+  c.width = w; c.height = Math.round((w * IH) / IW);
   const g = c.getContext("2d"), all = k.map(inkDec).filter(Boolean); g.setTransform(w / IW, 0, 0, w / IW, 0, 0);
   inkHL(g, all.filter((x) => x.t === "h"), [0, 0, c.width, c.height]);
   for (const x of all) if (x.t !== "h") inkStroke(g, x, 1);

@@ -3,6 +3,7 @@ import { $, make, tween, wait, clamp, lerp, easeInOutCubic, easeOutBack, ui, pho
 import { book, draw, geometry, BAR } from "./book.js";
 import { pages, slots, pageAt, idAt, elAt, sync, show, filled, textOf, picEl, clean, markSpread, ribbon } from "./pages.js";
 import { flipTo, whenIdle, turning, settled, onLand } from "./turn.js";
+import { toggle, follow } from "./zoom.js";
 import { saveNotebook, savePage, saveInk, dropPage, newId, keepPicture, srcOf } from "./store.js";
 
 const flat = $("flat"), fmt = $("fmt"), bar = $("bar");
@@ -126,6 +127,7 @@ function needCaret() {                                      // the tools act whe
 export const lookAt = (i) => { lastAt = i; };                // the page last worked on, when it was not typed on
 export function pageInView() {
   if (phone()) return pages.spread * 2 + (book.pan >= 0.5 ? 1 : 0);
+  if (book.zoom.k > 1.2 && !activeDoc()) return pages.spread * 2 + (book.zoom.cx > 0.5 ? 1 : 0);      // brought close: the one in the middle of the screen
   if (lastAt >> 1 === pages.spread) return lastAt;
   return pages.spread * 2 + (filled(pageAt(pages.spread * 2)) && !filled(pageAt(pages.spread * 2 + 1)) ? 1 : 0);
 }
@@ -338,6 +340,7 @@ const TOOLS = [
   ["text", "letra", "Fontes, tamanhos e cores", '<path d="M3 18 8 6l5 12M4.8 14h6.4"/><path d="M20.5 18v-6.2M20.5 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>', () => toggleFormat()],
   ["ink", "à mão", "Escrever à mão nesta página", '<path d="M4 20l1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8 19z"/><path d="M12 20h8"/>', () => { if (pages.ready && !turning()) { activeDoc()?.blur(); pick(null); api.ink(pageInView()); } }],
   ["pic", "imagem", "Colar uma imagem", '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3.5 3 3-2.5 4.5 4"/>', () => choose()],
+  ["zoom", "zoom", "Aproximar a página (pinça com dois dedos, ou Command e +)", '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.8v5.4M7.8 10.5h5.4"/>', () => { if (pages.ready) toggle(); }],
   ["undo", "desfazer", "Desfazer", '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', () => travel(undo, redo)],
   ["redo", "refazer", "Refazer", '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', () => travel(redo, undo)],
   ["mark", "marcar", "Marcar esta página com a fita", '<path d="M8 3.5h8v16l-4-3.6-4 3.6z"/>', () => { activeDoc()?.blur(); pick(null); api.ribbon(); }],
@@ -369,11 +372,13 @@ function slide(v) {
 function keepClear() {
   if (book.state !== "open" || turning()) return;
   const top = !document.body.classList.contains("bar-side"), strip = top && !fmt.hidden ? 46 : 0, d = activeDoc();
-  if (!d || !coarse()) return slide(strip);
+  if (!d || (!coarse() && book.zoom.k <= 1)) return slide(strip);
   const s = getSelection();
   if (!s.rangeCount) return;
   let q = [...s.getRangeAt(0).getClientRects()].pop();
   if (!q) { const n = s.focusNode, e = n.nodeType === 1 ? n.childNodes[s.focusOffset] || n : n.parentElement; q = (e.getBoundingClientRect ? e : n.parentElement).getBoundingClientRect(); if (e === d) q = { top: q.top, bottom: q.top + 24 }; }
+  if (book.zoom.k > 1) follow(q, !coarse());
+  if (!coarse()) return slide(strip);
   const full = book.frozen || innerHeight, seen = Math.min(innerHeight, visualViewport?.height || innerHeight);
   const floor = seen < full * 0.86 ? seen : full * 0.52, roof = topGap() + (top ? BAR : 8) + strip + 6;
   const y0 = q.top - book.shift, y1 = q.bottom - book.shift, now = shiftTo;
@@ -451,7 +456,7 @@ export function pick(s) {
   barEl.append(look, out);
   n.append(make("div", "grip spin"), make("div", "grip size"), barEl);
 }
-export const picked = () => !!sel;
+export const picked = () => sel?.id || "";
 const picNodeSafe = (s) => (s && pages.nb && s.i >> 1 === pages.spread ? picNode(s.i, s.id) : null);
 function change(s, patch, i2 = s.i) {
   const list = pageAt(s.i).pics, was = list.find((p) => p.id === s.id), p = { ...was, ...patch };
@@ -503,11 +508,12 @@ flat.addEventListener("pointermove", (e) => {
     now.r = +a.toFixed(1); n.style.rotate = now.r + "deg";
   }
 });
-const letGo = () => {
+const letGo = (e) => {
   if (!hold) return;
   const h = hold; hold = null;
   h.n.classList.remove("held"); h.n.style.transform = "";
   h.n.closest(".page").style.overflow = ""; h.n.closest(".pics").style.zIndex = "";
+  if (!h.moved && e.type === "pointercancel") return;
   if (!h.moved) return h.was ? zoomIn({ i: h.i, id: h.p.id }) : pick({ i: h.i, id: h.p.id });
   let i2 = h.i, x = h.now.x;
   const mid = x + h.now.w / 2;

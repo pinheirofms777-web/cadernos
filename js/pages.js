@@ -72,7 +72,8 @@ function fill(el, p) {
   if (!was || was.pics !== p?.pics) el.querySelector(".pics").replaceChildren(...(p?.pics || []).map(picEl));
   written(el); mark(el, p);
 }
-let wet = 0;
+let wet = 0, inkW = 1100;
+export function sharpen(k) { const w = k > 1.4 ? 2200 : 1100; if (w !== inkW) { inkW = w; if (!wet) wet = setTimeout(dry, 0); } }      // brought close, the ink on the open pages is drawn finer
 function written(el) {                                // the handwriting: one picture over the page, drawn when there is a moment
   const r = inkAt(+el.dataset.i); let c = el.querySelector(".ink");
   el._ink = r;
@@ -81,10 +82,10 @@ function written(el) {                                // the handwriting: one pi
   c._k = r.k; if (!wet) wet = setTimeout(dry, 0);
 }
 function dry() {
-  wet = 0; const t0 = performance.now(), near = (e) => (e.closest("#pre") ? 1 : 0);
-  for (const c of [...built.values()].map((e) => e.querySelector(".ink")).filter((c) => c && c._k !== c._done).sort((a, b) => near(a) - near(b))) {
+  wet = 0; const t0 = performance.now(), near = (e) => (e.closest("#pre") ? 1 : 0), fine = (e) => (near(e) ? 1100 : inkW);
+  for (const c of [...built.values()].map((e) => e.querySelector(".ink")).filter((c) => c && (c._k !== c._done || c._w !== fine(c))).sort((a, b) => near(a) - near(b))) {
     if (performance.now() - t0 > 30) { wet = setTimeout(dry, 30); return; }
-    drawInk(c, c._k); c._done = c._k;
+    drawInk(c, c._k, (c._w = fine(c))); c._done = c._k;
   }
 }
 export function mark(el, p) {                         // the date in the corner, the hint on a new notebook
@@ -129,6 +130,7 @@ export function tidy() {
     for (const side of [0, 1]) { keep.add(s + ":" + side); pageEl(s, side); }
   }
   for (const [key, el] of built) if (!keep.has(key)) { el.remove(); built.delete(key); }
+  if (inkW > 1100 && !wet) wet = setTimeout(dry, 0);
   ribbon(); dispatchEvent(new Event("cad-spread"));
 }
 export function show(spread = pages.spread) {

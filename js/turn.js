@@ -27,6 +27,8 @@ export const onLand = (fn) => { holdCaret = fn; };
 // On a phone one page shows at a time, so a swipe or a tap at the edge moves by a page: the app decides what that means.
 let stepBy = () => {};
 export const onStep = (fn) => { stepBy = fn; };
+let close = () => false;                                     // brought close, the arrows go page by page
+export const onClose = (fn) => { close = fn; };
 
 function metrics() {
   const g = geometry(), O = book.meta.open, W = g.W, H = g.H;
@@ -385,7 +387,7 @@ flatEl.addEventListener("pointerleave", () => { if (T && T.mode === "peel") { T.
 // ---------------------------------------------------------------- keys and two-finger swipe
 addEventListener("keydown", (e) => {
   if (book.state !== "open" || ui.modal || e.target.closest?.("input, textarea, [contenteditable]")) return;
-  const go = phone() ? stepBy : flip;
+  const go = (d) => close(d) || (phone() ? stepBy : flip)(d);
   if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
   if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
 });
