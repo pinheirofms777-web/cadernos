@@ -63,7 +63,7 @@ body.is-open #flat > #tailHit { pointer-events: auto; }
 #front, #back { filter: brightness(var(--shade, 1)); }
 
 /* ---------- pages: everything is sized in --u, one hundredth of the open book's width */
-#flat, #fx { --ink: #1d2440; --red: #9c2f28; }
+#flat, #fx, #ink { --ink: #1d2440; --red: #9c2f28; }
 .pslot, #pre { position: absolute; }
 #flat > #pre { inset: auto; visibility: hidden; pointer-events: none; overflow: hidden; }
 .page { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;
@@ -113,13 +113,13 @@ body.is-open #flat > #tailHit { pointer-events: auto; }
 
 
 /* ================================================================ writing on the page */
-#flat[data-rule="lines"] .page::before { background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(96, 82, 66, .34) calc(100% - 1px));
+[data-rule="lines"] .page::before { background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(96, 82, 66, .34) calc(100% - 1px));
   background-size: 100% calc(var(--u) * 2.3); background-position: 0 calc(var(--u) * .28); }
-#flat[data-rule="grid"] .page::before { background-image:
+[data-rule="grid"] .page::before { background-image:
   linear-gradient(to bottom, transparent calc(100% - 1px), rgba(96, 82, 66, .24) calc(100% - 1px)),
   linear-gradient(to right, transparent calc(100% - 1px), rgba(96, 82, 66, .24) calc(100% - 1px));
   background-size: calc(var(--u) * 2.3) calc(var(--u) * 2.3); background-position: 0 calc(var(--u) * .28); }
-#flat[data-rule="plain"] .page::before { background-image: none; }
+[data-rule="plain"] .page::before { background-image: none; }
 
 /* the open left page lies flat: no 3D under the caret */
 body.is-open #leaf, body.is-open #back { transform: none !important; }
@@ -448,3 +448,45 @@ body.pile.carrying #foot { z-index: 10; }
 #notes .eco.on { opacity: 1; } #notes .eco.on::before { background: #2456a6; border-color: #2456a6; }
 #notes .goto em { font-style: normal; font-size: 13px; line-height: 1; padding: 4px 7px; border-radius: 9px; background: #2456a6; color: #fff; }
 body.bar-side #notes .nline.low { flex-wrap: wrap; justify-content: flex-start; }
+
+/* ================================================================ writing by hand */
+.page .ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+body:not(.can-ink) #tool-ink { display: none; }
+#ink { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: #0a0d16; color: #f3ecd9; font: 14px/1.3 "Inter", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+  --panel: #1b2236; --line: #333d5a; --txt: #f3ecd9; --mut: #a3a9bb; --m2: #cfd3df; --sel: #37426a; --bg: #11172a; }
+#ink[hidden] { display: none; }
+#ink button { font-family: inherit; cursor: pointer; }
+#ink button:focus-visible { outline: 2px solid #f0e1b4; outline-offset: 1px; }
+.itop { display: flex; align-items: center; gap: 6px; padding: max(6px, env(safe-area-inset-top)) 10px 6px; position: relative; z-index: 6; }
+.idone { flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #f4ecd8; color: #1d2440; font-size: 15px; font-weight: 600; }
+.inav { flex: none; display: flex; align-items: center; gap: 2px; font-size: 14px; } .inav span { min-width: 58px; text-align: center; }
+.inav button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: inherit; font-size: 26px; line-height: 1; } .inav button:disabled { opacity: .3; }
+.itb { position: relative; z-index: 10; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 6px; }
+.itb button { min-width: 36px; height: 40px; border: 0; border-radius: 10px; background: none; color: var(--m2); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; padding: 0 7px; }
+.itb button.on { background: var(--sel); color: var(--txt); } .itb button:disabled { opacity: .35; }
+.itb .sw { min-width: 30px; padding: 0; } .itb .sw i { width: 20px; height: 20px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 1px rgba(160, 160, 170, .6); }
+.itb .sw.on i { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--m2); }
+.itb .spec i { background: conic-gradient(#ff3b30, #ffcc00, #34c759, #00c7ff, #5856d6, #ff2d92, #ff3b30); }
+.itb .sz { min-width: 32px; } .itb .sz i { display: block; border-radius: 9px; background: currentColor; }
+.itb .sp { width: 1px; height: 22px; background: var(--line); margin: 0 3px; } .itb .gr { flex: 1; }
+.ipop { position: absolute; left: 6px; top: calc(100% + 6px); z-index: 11; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); max-width: calc(100% - 12px); box-sizing: border-box; }
+.itb .ipop > button { justify-content: flex-start; gap: 12px; width: 230px; height: 44px; font-size: 14px; }
+.ipc, .ipp { width: 292px; left: auto; right: 6px; } .itb .ipw { width: 280px; }
+.ipt { font-size: 12px; color: var(--mut); margin: 4px 4px 2px; }
+.ipr { display: flex; gap: 4px; width: 100%; } .itb .ipr button { flex: 1; min-width: 0; font-size: 13px; padding: 0 4px; background: var(--bg); } .itb .ipr button.on { background: var(--sel); }
+.ipg2 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; } .itb .ipg2 .sw { min-width: 0; height: 34px; } .itb .ipg2 .sw i { width: 22px; height: 22px; }
+.ipc canvas { width: 264px; border-radius: 8px; margin: 4px auto 0; display: block; touch-action: none; } #ihu { height: 18px; margin-top: 8px; }
+.ipv { display: flex; align-items: center; gap: 10px; margin: 8px 4px 2px; font-size: 13px; color: var(--m2); } .ipv i { width: 26px; height: 26px; border-radius: 50%; }
+.ipw .iwpv { width: 100%; height: 40px; display: block; margin: 2px 0; background: #efe4d0; border-radius: 8px; } .ipw .iwv { flex: 1.4; text-align: center; font-size: 15px; font-weight: 600; align-self: center; } .ipw input { width: 100%; margin: 8px 0 4px; accent-color: #f4ecd8; height: 28px; }
+.ivp { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
+.ivp > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; } #ivo { pointer-events: none; }
+.ivu { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.leafp { position: absolute; left: 0; top: 0; width: 1000px; height: 1545px; transform-origin: 0 0; background: linear-gradient(#efe4d0, #e4dac7); border-radius: 12px; overflow: hidden; }
+.leafp .page { border-radius: 0; } .leafp .page::before { z-index: 0; }
+.ivst { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--mut); pointer-events: none; background: rgba(10, 13, 22, .8); padding: 4px 8px; border-radius: 8px; } .ivp.zw .ivst { display: none; }
+.isb { position: absolute; z-index: 3; display: flex; gap: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.isb button { border: 0; background: none; color: var(--txt); font-size: 13px; font-weight: 600; padding: 0 11px; min-height: 40px; border-radius: 8px; } .isb button.d { color: #ff8f87; }
+.izw { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--panel); border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -10px 28px rgba(0, 0, 0, .45); padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
+.izg { height: 32px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: ns-resize; } .izg span { width: 72px; height: 26px; border-radius: 13px; background: var(--sel); display: flex; align-items: center; justify-content: center; color: var(--m2); } .izg.on span { background: #5b8cff; color: #fff; }
+.izb { display: flex; gap: 4px; align-items: center; margin-bottom: 6px; } .izb button { border: 0; background: var(--bg); color: var(--m2); height: 40px; min-width: 42px; border-radius: 9px; font-size: 13px; font-weight: 600; padding: 0 10px; } .izb .gr { flex: 1; }
+.izc { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); } .izc canvas { position: relative; display: block; width: 100%; touch-action: none; } #izo { position: absolute !important; left: 0; top: 0; pointer-events: none; }

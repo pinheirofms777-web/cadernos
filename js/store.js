@@ -2,6 +2,7 @@ import { openHere, urlOf } from "./pwa.js";
 // Where notebooks live: this device, and a copy in the owner's private repository (pwa.js).
 //   cadernos/<id>  { name, cover, font, rule, pages: [page id or ""], created, trash }
 //   folhas/<id>    { nb, html, pics: [{ id, src, x, y, w, r, k, cap, tape }], at, cont, u }
+//   tinta/<page id> { nb, k: [stroke] }   what was written by hand on that page (ink.js); apart, for it is heavy and changes at another pace
 //   mesa/ordem     { ids }   the notebooks in the order they lie; apart from them, so moving one never touches what is written in it
 // Pictures are uploads; a page only holds their ids. An edit is first noted in this browser (the outbox) and
 // leaves it once the database has it, so closing the page mid-word loses nothing.
@@ -67,7 +68,7 @@ async function send(path) {
   pending.delete(path);
   if (!pending.size) tell("idle");
 }
-export function flush() { for (const [path, p] of pending) if (p.next && !p.busy) { clearTimeout(p.timer); send(path); } }
+export function flush() { for (const id of [...wet.keys()]) dryInk(id); for (const [path, p] of pending) if (p.next && !p.busy) { clearTimeout(p.timer); send(path); } }
 addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 addEventListener("pagehide", flush);
 
@@ -86,6 +87,15 @@ export const saveNotebook = (n) => { n.u = Date.now(); push("cadernos/" + n.id, 
 export const savePage = (p) => { p.u = Date.now(); push("folhas/" + p.id, { ...pick(p, PG), u: p.u }); };
 export const watchOrder = (fn) => db.collection("mesa").onSnapshot((s) => { const r = rows(s).find((x) => x.id === "ordem"); if (r && !isPending("mesa/ordem")) fn(Array.isArray(r.ids) ? r.ids : []); });
 export const saveOrder = (ids) => push("mesa/ordem", { ids, u: Date.now() }, 300);
+export function watchInk(nb, fn) { return db.collection("tinta").where("nb", "==", nb).onSnapshot((s) => fn(rows(s).filter((r) => !wet.has(r.id) && Array.isArray(r.k)))); }
+export const readInk = async (nb) => rows(await db.collection("tinta").where("nb", "==", nb).get());
+// Every stroke saves its page, too big to go through the outbox each time: straight to this device, half a second later at most.
+const wet = new Map();
+export function saveInk(id, nb, k) { const w = wet.get(id) || {}; w.data = { nb, k, u: Date.now() }; wet.set(id, w); w.timer ||= setTimeout(() => dryInk(id), 500); }
+async function dryInk(id) {
+  const w = wet.get(id); if (!w) return; clearTimeout(w.timer); w.timer = 0; const d = w.data;
+  try { await db.doc("tinta/" + id).set(d); if (w.data === d) wet.delete(id); else w.timer ||= setTimeout(() => dryInk(id), 200); } catch (e) { tell("trouble", e?.code); w.timer = setTimeout(() => dryInk(id), 3000); }
+}
 export const dropPage = (id) => push("folhas/" + id, null, 300);
 export async function destroyNotebook(n) {                  // for good: the pages, their pictures, then the notebook
   const pages = await readPages(n.id);
@@ -93,6 +103,7 @@ export async function destroyNotebook(n) {                  // for good: the pag
     for (const pic of p.pics || []) if (assets && !String(pic.src).startsWith("data:")) await assets.delete(pic.src).catch(() => {});
     push("folhas/" + p.id, null, 0);
   }
+  for (const r of await readInk(n.id)) await db.doc("tinta/" + r.id).delete();
   push("cadernos/" + n.id, null, 0);
 }
 

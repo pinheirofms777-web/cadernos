@@ -5,13 +5,14 @@
 import { $, make } from "./util.js";
 import { book } from "./book.js";
 import { srcOf } from "./store.js";
+import { drawInk } from "./ink.js";
 
 const BLANK = 40;
 const TAPE = ["#d9bd85", "#8fbcae", "#d8a79a", "#a9b8d6"];
 const DAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-export const pages = { nb: null, map: new Map(), spread: 0, ready: false };
+export const pages = { nb: null, map: new Map(), ink: new Map(), spread: 0, ready: false };      // ink: page id -> { k: strokes, u }
 export const slots = [$("slotL"), $("slotR")];
 const holder = $("pre");
 const built = new Map();                              // "spread:side" -> element
@@ -20,7 +21,8 @@ export const idAt = (i) => pages.nb?.pages[i] || "";
 export const pageAt = (i) => pages.map.get(idAt(i)) || null;
 const bare = document.createElement("template");
 export const textOf = (html) => { bare.innerHTML = html || ""; return bare.content.textContent.replace(/\u200b/g, "").trim(); };
-export const filled = (p) => !!p && ((p.pics?.length || 0) > 0 || !!textOf(p.html));
+export const inkAt = (i) => { const r = pages.ink.get(idAt(i)); return r?.k?.length ? r : null; };
+export const filled = (p) => !!p && ((p.pics?.length || 0) > 0 || !!textOf(p.html) || pages.ink.get(p.id)?.k?.length > 0);
 export function lastFilled() { for (let i = (pages.nb?.pages.length || 0) - 1; i >= 0; i--) if (filled(pageAt(i))) return i; return -1; }
 export const spreadCount = () => Math.max(1, Math.ceil((pages.nb?.pages.length || 0) / 2)) + BLANK;
 // The page the ribbon was laid on, or none.
@@ -68,7 +70,22 @@ function fill(el, p) {
   const doc = el.querySelector(".doc"), was = el._p;
   if (!was || was.html !== p?.html) if (doc.innerHTML !== (p?.html || "")) doc.replaceChildren(clean(p?.html));
   if (!was || was.pics !== p?.pics) el.querySelector(".pics").replaceChildren(...(p?.pics || []).map(picEl));
-  mark(el, p);
+  written(el); mark(el, p);
+}
+let wet = 0;
+function written(el) {                                // the handwriting: one picture over the page, drawn when there is a moment
+  const r = inkAt(+el.dataset.i); let c = el.querySelector(".ink");
+  el._ink = r;
+  if (!r) return c?.remove();
+  if (!c) { c = make("canvas", "ink"); c.setAttribute("role", "img"); c.setAttribute("aria-label", "escrita à mão"); el.append(c); }
+  c._k = r.k; if (!wet) wet = setTimeout(dry, 0);
+}
+function dry() {
+  wet = 0; const t0 = performance.now(), near = (e) => (e.closest("#pre") ? 1 : 0);
+  for (const c of [...built.values()].map((e) => e.querySelector(".ink")).filter((c) => c && c._k !== c._done).sort((a, b) => near(a) - near(b))) {
+    if (performance.now() - t0 > 30) { wet = setTimeout(dry, 30); return; }
+    drawInk(c, c._k); c._done = c._k;
+  }
 }
 export function mark(el, p) {                         // the date in the corner, the hint on a new notebook
   el._p = p;
@@ -97,7 +114,7 @@ export const stash = (el) => { if (el) holder.append(el); };
 
 // Bring every built page up to date with its record, touching only what differs. Never while a page is in the air.
 export function sync({ keep = null } = {}) {
-  for (const el of built.values()) { const p = pageAt(+el.dataset.i); if (el !== keep && el._p !== p) fill(el, p); }
+  for (const el of built.values()) { const p = pageAt(+el.dataset.i); if (el !== keep && el._p !== p) fill(el, p); else if ((el._ink || null) !== inkAt(+el.dataset.i)) { written(el); mark(el, p); } }
   for (const s of slots) if (s.firstElementChild) mark(s.firstElementChild, s.firstElementChild._p);
   ribbon();
 }
@@ -125,7 +142,7 @@ export function show(spread = pages.spread) {
 export function setNotebook(nb, spread = 0) {
   for (const el of built.values()) el.remove();
   built.clear(); slots.forEach((s) => s.replaceChildren());
-  pages.nb = nb; pages.map = new Map(); pages.ready = false;
+  pages.nb = nb; pages.map = new Map(); pages.ink = new Map(); pages.ready = false;
   if (nb) show(spread);
 }
 // Put the page boxes where the render says the paper is, as fractions of the flat book.

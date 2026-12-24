@@ -2,12 +2,13 @@
 import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone } from "./util.js";
 import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, open, close } from "./book.js";
 import * as store from "./store.js";
-import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, clean } from "./pages.js";
+import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, debug as turnDebug } from "./turn.js";
-import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, makeRoom, buttons, FONTS, family } from "./edit.js";
+import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, putInk, lookAt, makeRoom, buttons, FONTS, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import * as pwa from "./pwa.js";
+import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk } from "./ink.js";
 import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
 
 const COVERS = { black: ["#17181b", "preta"], navy: ["#16264f", "azul"], red: ["#8c1f1a", "vermelha"], green: ["#1b4a34", "verde"], tan: ["#a9713c", "couro"] };
@@ -250,8 +251,14 @@ async function openNotebook(id, { page = null, lead = null } = {}) {      // lea
   resetNotes(); drawTabs(); clearHistory(); rest();
   book.pan = panAim = saved ? saved % 2 : 0;
   const slow = setTimeout(() => say("Buscando suas páginas…", 0), 6000);
-  now.off = store.watchPages(id, (rows, sure) => { if (now?.id === id) arrive(rows, sure, saved, slow); },
+  const offInk = store.watchInk(id, (rows) => {
+    if (now?.id !== id) return;
+    let moved = false; for (const r of rows) { const h = pages.ink.get(r.id); if (!h || !same(h.k, r.k)) { pages.ink.set(r.id, { k: r.k, u: r.u }); moved = true; freshInk(pages.nb.pages.indexOf(r.id), r.k); } }
+    if (moved) whenIdle(() => { if (now?.id === id) { sync(); buttons(); } });
+  });
+  const offPages = store.watchPages(id, (rows, sure) => { if (now?.id === id) arrive(rows, sure, saved, slow); },
     () => { clearTimeout(slow); say("Perdi a conexão com este caderno. Feche e abra de novo.", 0); });
+  now.off = () => { offPages(); offInk(); };
   tileOf(id).classList.add("out");
   const done = lead ? await lead() : null;
   if (done) requestAnimationFrame(() => requestAnimationFrame(done));      // the drawn book is there before the solid one goes
@@ -314,6 +321,14 @@ initRibbon({
 });
 addEventListener("cad-spread", () => { buttons(); if (!turning()) drawTabs(); });
 pages.flags = flags;
+document.body.classList.toggle("can-ink", INKDEV);
+initInk({
+  has: (i) => i >= 0 && i < spreadCount() * 2, rule: () => flat.dataset.rule, hand: () => flat.style.getPropertyValue("--hand"),
+  leaf(i) { if (i >> 1 !== pages.spread) show(i >> 1); return elAt(i); },
+  read: (i) => inkAt(i)?.k || [],
+  save(i, k) { const fresh = !pageAt(i); putInk(i, k); if (fresh) clearHistory(); },        // undoing the typing must not take away a page the pen made
+  opened(on, i) { pwa.hold(on); if (on) return; store.flush(); sync(); drawTabs(); buttons(); lookAt(i); book.pan = panAim = i % 2; draw(); },
+});
 initTabs({ page: () => pageInView(), pan: panTo, say, save: setTabs, synced: () => !!pwa.connected(),
   opened(on) { $("tool-tabs").classList.toggle("on", on); if (on) toggleFormat(false); makeRoom(on && document.body.classList.contains("bar-side")); } });
 
@@ -455,15 +470,17 @@ async function give(blob, filename) {                        // on a phone the s
 async function exportBook(id) {
   say("Montando a cópia…", 0);
   try {
-    const n = find(id), map = now?.id === id ? pages.map : new Map((await store.readPages(id)).map((p) => [p.id, p]));
+    const n = find(id), map = now?.id === id ? pages.map : new Map((await store.readPages(id)).map((p) => [p.id, p])), ink = new Map((await store.readInk(id)).map((r) => [r.id, r.k]));
     const doc = document.implementation.createHTMLDocument(n.name), css = doc.createElement("style");
     css.textContent = `body{max-width:680px;margin:40px auto;padding:0 20px;font:18px/1.5 Georgia,serif;color:#1d2440;background:#fbf6e8}section{border-top:1px dashed #bbb;padding:20px 0;white-space:pre-wrap;break-inside:avoid}h1{color:#9c2f28}small{color:#9c2f28;display:block}figure{margin:14px 0}img{max-width:100%}font[size="7"]{font-size:1.9em}font[size="5"]{font-size:1.3em}font[size="1"]{font-size:.8em}`;
     const meta = doc.createElement("meta"); meta.setAttribute("charset", "utf-8"); doc.head.prepend(meta); doc.head.append(css);
     const h = doc.createElement("h1"); h.textContent = n.name; doc.body.append(h);
     for (const [i, pid] of n.pages.entries()) {
-      const p = map.get(pid); if (!filled(p)) continue;
+      const p = map.get(pid); if (!filled(p) && !ink.get(pid)?.length) continue;
       const s = doc.createElement("section"), w = doc.createElement("small"); w.textContent = `página ${i + 1} · ${new Date(p.at).toLocaleDateString("pt-BR")}`;
       s.append(w, doc.importNode(clean(p.html), true));
+      const k = ink.get(pid);
+      if (k?.length) { const c = make("canvas"), f = doc.createElement("figure"), im = doc.createElement("img"); drawInk(c, k); im.src = c.toDataURL("image/png"); im.alt = "escrita à mão"; f.append(im); s.append(f); }
       for (const pic of p.pics || []) {
         try {
           const b = await (await fetch(store.srcOf(pic.src))).blob(), f = doc.createElement("figure"), im = doc.createElement("img"), c = doc.createElement("figcaption");
@@ -477,7 +494,7 @@ async function exportBook(id) {
 }
 
 // ---------------------------------------------------------------- start
-initEdit({ close: closeNotebook, settings: () => settings(now?.id), stuck: () => drawTabs(), tabs: () => openNotes(), lettering() { if (notesOpen()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
+initEdit({ close: closeNotebook, settings: () => settings(now?.id), stuck: () => drawTabs(), tabs: () => openNotes(), ink: openInk, lettering() { if (notesOpen()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
 window.__cad = { book, pages, ui, turn: turnDebug, store, goCaret, pose(v) { book.t = v; book.state = v >= 1 ? "open" : v > 0 ? "moving" : "shut"; draw(); }, get list() { return list; } };

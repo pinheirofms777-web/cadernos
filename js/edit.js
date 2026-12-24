@@ -3,7 +3,7 @@ import { $, make, tween, wait, clamp, lerp, easeInOutCubic, easeOutBack, ui, pho
 import { book, draw, geometry, BAR } from "./book.js";
 import { pages, slots, pageAt, idAt, elAt, sync, show, filled, textOf, picEl, clean, markSpread, ribbon } from "./pages.js";
 import { flipTo, whenIdle, turning, settled, onLand } from "./turn.js";
-import { saveNotebook, savePage, dropPage, newId, keepPicture, srcOf } from "./store.js";
+import { saveNotebook, savePage, saveInk, dropPage, newId, keepPicture, srcOf } from "./store.js";
 
 const flat = $("flat"), fmt = $("fmt"), bar = $("bar");
 let api = null, range = null, lastAt = 0, sel = null;       // range: where the caret last was; lastAt: its page; sel: the picked picture
@@ -32,6 +32,11 @@ function shifted(from, by) {                                // pages came or wen
   era = ++eras;
   const { mark, tabs } = stuck(), to = (p) => (p >= from ? p + by : p);
   return { mark: Number.isInteger(mark) ? to(mark) : null, tabs: tabs.map((t) => ({ ...t, p: to(t.p) })) };
+}
+export function putInk(i, k) {                              // the strokes of a page, as they now are; the page itself is made on the first
+  const p = pageFor(i), had = filled(p);
+  pages.ink.set(p.id, { k, u: Date.now() }); saveInk(p.id, p.nb, k);
+  if (!had && k.length) put(i, { at: new Date().toISOString() });
 }
 export function setTabs(tabs) { setList(pages.nb.pages, { tabs }); buttons(); }
 export function setMark(i) {
@@ -118,6 +123,7 @@ function needCaret() {                                      // the tools act whe
   const i = pageInView(); placeCaret(docOf(i), "end");
   return docOf(i);
 }
+export const lookAt = (i) => { lastAt = i; };                // the page last worked on, when it was not typed on
 export function pageInView() {
   if (phone()) return pages.spread * 2 + (book.pan >= 0.5 ? 1 : 0);
   if (lastAt >> 1 === pages.spread) return lastAt;
@@ -330,6 +336,7 @@ const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const TOOLS = [
   ["desk", "mesa", "Fechar e voltar à mesa", '<rect x="3.5" y="4" width="7" height="9" rx="1"/><rect x="13.5" y="4" width="7" height="9" rx="1"/><path d="M3 17.5h18M6 17.5V21M18 17.5V21"/>', () => api.close()],
   ["text", "letra", "Fontes, tamanhos e cores", '<path d="M3 18 8 6l5 12M4.8 14h6.4"/><path d="M20.5 18v-6.2M20.5 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>', () => toggleFormat()],
+  ["ink", "à mão", "Escrever à mão nesta página", '<path d="M4 20l1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8 19z"/><path d="M12 20h8"/>', () => { if (pages.ready && !turning()) { activeDoc()?.blur(); pick(null); api.ink(pageInView()); } }],
   ["pic", "imagem", "Colar uma imagem", '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3.5 3 3-2.5 4.5 4"/>', () => choose()],
   ["undo", "desfazer", "Desfazer", '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>', () => travel(undo, redo)],
   ["redo", "refazer", "Refazer", '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', () => travel(redo, undo)],

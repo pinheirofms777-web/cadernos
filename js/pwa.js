@@ -2,11 +2,14 @@
 // the owner's private repository, so every device that has the key sees the same ones.
 //   cadernos-data.json    { v: 1, rec: { "cadernos/<id>" | "folhas/<id>" | "mesa/ordem": { v: record | null, ts } } }
 //   cadernos-img/<name>   the pictures, one file each
+//   cadernos-tinta/<page id>.json   { v: { nb, k: [stroke] } | null, ts }   the handwriting, one file per page
 // Two devices that wrote on the same page while apart both keep what they wrote: the older version becomes a page at the end.
-export const VER = "v8";
-const FILE = "cadernos-data.json", IMGS = "cadernos-img/", BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+export const VER = "v9";
+const FILE = "cadernos-data.json", IMGS = "cadernos-img/", INKS = "cadernos-tinta", BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const rec = new Map(), base = new Map(), img = new Map(), url = new Map();        // base: path -> the ts the repository had when we last looked
 const gone = new Set(), subs = new Set();
+const far = (p) => p.startsWith("tinta/");                   // goes in its own file, not in cadernos-data.json
+let tsha = {}, inkTag = null, inkList = null, held = false;     // tsha: page id -> the version of its file we last read or wrote
 let idb = null, cfg = null, etag = null, seen = null, timer = 0, run = null, again = false, told = () => {};
 export const net = { state: "off", last: 0, why: "" };                            // off | ok | busy | bad
 
@@ -27,7 +30,7 @@ export async function openHere() {
   for (const [k, v] of await all("rec")) rec.set(k, v);
   for (const [k, v] of await all("base")) base.set(k, v);
   for (const [k, v] of await all("img")) img.set(k, v);
-  for (const [k, v] of await all("kv")) if (k === "cfg") cfg = v; else if (k === "gone") for (const g of v) gone.add(g);
+  for (const [k, v] of await all("kv")) if (k === "cfg") cfg = v; else if (k === "tsha") tsha = v; else if (k === "gone") for (const g of v) gone.add(g);
   navigator.storage?.persist?.().catch(() => {});
   if (cfg) { net.state = "ok"; soon(50); }
   return { db, assets };
@@ -97,7 +100,7 @@ async function look() {                                     // what the reposito
   return (seen = { sha: j.sha, rec: data });
 }
 const bare = (h) => { const t = document.createElement("template"); t.innerHTML = String(h || "").replace(/<(div|p|br|li)/gi, " <$1"); return t.content.textContent.replace(/[\s\u200b]+/g, " ").trim(); };
-const full = (p) => !!p && (!!bare(p.html) || p.pics?.length > 0);
+const full = (p, id) => !!p && (!!bare(p.html) || p.pics?.length > 0 || rec.get("tinta/" + id)?.v?.k?.length > 0);
 const within = (a, b) => bare(b.html).includes(bare(a.html)) && (a.pics || []).every((x) => (b.pics || []).some((y) => y.id === x.id));   // a says nothing b does not
 async function merge(remote) {
   let moved = false; const torn = [];
@@ -119,7 +122,7 @@ async function merge(remote) {
   }
   for (const [path, l, r] of torn) if (path.startsWith("cadernos/") && l.v && r.v) {
     const win = rec.get(path).v, lose = r.ts > l.ts ? l.v : r.v;
-    for (const id of lose.pages || []) if (id && !win.pages?.includes(id) && full(rec.get("folhas/" + id)?.v)) add(path.slice(9), id);
+    for (const id of lose.pages || []) if (id && !win.pages?.includes(id) && full(rec.get("folhas/" + id)?.v, id)) add(path.slice(9), id);
   }
   for (const [nb, ids] of extra) {
     const path = "cadernos/" + nb, e = rec.get(path);
@@ -129,7 +132,36 @@ async function merge(remote) {
   }
   if (moved) ping();
 }
-const dirty = () => [...rec].some(([p, e]) => base.get(p) !== e.ts);
+const dirty = () => [...rec].some(([p, e]) => !far(p) && base.get(p) !== e.ts);
+async function passInk() {                                  // page by page: only the files that changed come or go
+  const r = await hub("GET", "/contents/" + INKS, { head: inkTag ? { "If-None-Match": inkTag } : undefined });
+  if (r.status !== 304) { if (r.status === 404) { inkList = []; inkTag = null; } else if (!r.ok) throw { http: r.status }; else { inkList = await r.json(); inkTag = r.headers.get("ETag"); } }
+  let moved = false;
+  for (const f of inkList || []) {
+    const id = /^([\w-]+)\.json$/.exec(f.name)?.[1], path = "tinta/" + id;
+    if (!id || tsha[id] === f.sha) continue;
+    const q = await hub("GET", "/contents/" + INKS + "/" + f.name, { accept: RAW }); if (!q.ok) throw { http: q.status };
+    let there; try { there = JSON.parse(await q.text()); } catch { /* below */ }
+    if (typeof there?.ts === "number") {
+      const l = rec.get(path), was = base.get(path);
+      if (l && l.ts !== there.ts && was !== l.ts && was !== there.ts && l.v?.k && there.v?.k) {      // both wrote on it while apart: every stroke stays
+        const have = new Set(there.v.k), ts = Math.max(l.ts, there.ts, Date.now()) + 1;
+        await keep(path, { v: { ...there.v, k: [...there.v.k, ...l.v.k.filter((x) => !have.has(x))], u: ts }, ts }); moved = true;
+      } else if (!l || (l.ts !== there.ts && (was === l.ts || there.ts > l.ts))) { await keep(path, { v: there.v ?? null, ts: there.ts }); moved = true; }
+      base.set(path, there.ts); await put("base", path, there.ts);
+    }
+    tsha[id] = f.sha; await put("kv", "tsha", tsha);
+  }
+  if (moved) ping();
+  for (const [p, e] of [...rec]) if (far(p) && base.get(p) !== e.ts) {
+    const id = p.slice(6), w = await hub("PUT", `/contents/${INKS}/${id}.json`, { body: { message: "cadernos: escrita", content: enc(new TextEncoder().encode(JSON.stringify(e))), ...(tsha[id] ? { sha: tsha[id] } : {}) } });
+    if (w.status === 409 || w.status === 422) { inkTag = null; delete tsha[id]; throw { retry: true }; }
+    if (!w.ok) throw { http: w.status };
+    tsha[id] = (await w.json()).content.sha; inkTag = null;
+    base.set(p, e.ts); await put("base", p, e.ts); await put("kv", "tsha", tsha);
+  }
+}
+export const hold = (v) => { held = v; if (!v) soon(400); };        // while the pen is out, the copy waits for a pause
 async function pass() {
   for (const [id, e] of [...img]) if (!e.up) {              // pictures first: a page never points at one that is not there yet
     const r = await hub("PUT", "/contents/" + IMGS + id, { body: { message: "cadernos: imagem", content: enc(e.buf) } });
@@ -139,13 +171,14 @@ async function pass() {
   const there = await look();
   await merge(there.rec);
   if (dirty()) {
-    const out = { ...there.rec }; for (const [p, e] of rec) out[p] = e;
+    const out = { ...there.rec }; for (const [p, e] of rec) if (!far(p)) out[p] = e;
     const r = await hub("PUT", "/contents/" + FILE, { body: { message: "cadernos: sync", content: enc(new TextEncoder().encode(JSON.stringify({ v: 1, rec: out }))), ...(there.sha ? { sha: there.sha } : {}) } });
     if (r.status === 409 || r.status === 422) { etag = null; throw { retry: true }; }
     if (!r.ok) throw { http: r.status };
     const j = await r.json(); etag = null; seen = null; void j;
     for (const [p, e] of Object.entries(out)) if (base.get(p) !== e.ts) { base.set(p, e.ts); await put("base", p, e.ts); }
   }
+  await passInk();
   const want = new Set(); for (const [p, e] of rec) if (p.startsWith("folhas/")) for (const pic of e.v?.pics || []) if (goodId(String(pic.src))) want.add(pic.src);
   for (const id of want) if (!img.has(id)) {
     const r = await hub("GET", "/contents/" + IMGS + id, { accept: RAW });
@@ -160,7 +193,7 @@ async function pass() {
 }
 const set = (state, why = "") => { net.state = state; net.why = why; if (state === "ok") net.last = Date.now(); told(net); };
 export const watchNet = (fn) => { told = fn; };
-export function soon(ms = 2500) { if (!cfg) return; clearTimeout(timer); timer = setTimeout(sync, ms); }
+export function soon(ms = 2500) { if (!cfg) return; if (held && ms) ms = Math.max(ms, 20000); clearTimeout(timer); timer = setTimeout(sync, ms); }
 export function sync() {
   if (!cfg) return Promise.resolve();
   if (run) { again = true; return run; }
@@ -200,8 +233,8 @@ export async function connect(repo, tok) {
     if (!r.ok) throw { http: r.status };
     if (!(await r.json()).private) throw { text: "Esse repositório é público. Seus cadernos só vão para um repositório privado." };
   } catch (e) { cfg = old; return say(e); }
-  if (old?.repo !== repo) { base.clear(); await new Promise((ok) => { const t = idb.transaction("base", "readwrite"); t.objectStore("base").clear(); t.oncomplete = ok; }); for (const [id, e] of img) { e.up = false; await put("img", id, e); } }
-  etag = seen = null;
+  if (old?.repo !== repo) { base.clear(); tsha = {}; await put("kv", "tsha", tsha); await new Promise((ok) => { const t = idb.transaction("base", "readwrite"); t.objectStore("base").clear(); t.oncomplete = ok; }); for (const [id, e] of img) { e.up = false; await put("img", id, e); } }
+  etag = seen = inkTag = inkList = null;
   await put("kv", "cfg", cfg); await sync();
   return net.state === "bad" ? net.why : "";
 }
@@ -219,7 +252,7 @@ export async function restore(file) {                       // only adds, or bri
   if (o?.app !== "cadernos" || !o.rec) return -1;
   for (const [id, b] of Object.entries(o.img || {})) if (goodId(id) && !img.has(id)) await store(id, Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer, false);
   let n = 0;
-  for (const [p, e] of Object.entries(o.rec)) if (/^(cadernos|folhas|mesa)\/[\w-]+$/.test(p) && e?.v && typeof e.ts === "number") {
+  for (const [p, e] of Object.entries(o.rec)) if (/^(cadernos|folhas|mesa|tinta)\/[\w-]+$/.test(p) && e?.v && typeof e.ts === "number") {
     const l = rec.get(p); if (l?.v && l.ts >= e.ts) continue;
     const ts = Math.max(e.ts, (l?.ts || 0) + 1); await keep(p, { v: { ...e.v, u: ts }, ts }); if (p.startsWith("cadernos/")) n++;
   }
