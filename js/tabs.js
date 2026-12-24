@@ -148,7 +148,7 @@ function rows() {
     const r = make("div", "nrow"), chip = make("span", "chip tabbed", String(t.p + 1)); paint(chip, t.c);
     if (t.id === editing) {
       r.classList.add("edit");
-      const f = make("input"); f.id = "tab-" + t.id; f.maxLength = 32; f.value = t.t; f.placeholder = "nome do post-it"; f.autocomplete = "off"; f.setAttribute("aria-label", "Nome do post-it");
+      const f = make("input"); f.id = "tab-" + t.id; f.maxLength = 32; f.value = t.t; f.placeholder = broad() ? "nome" : "nome do post-it"; f.autocomplete = "off"; f.setAttribute("aria-label", "Nome do post-it");
       const keep = () => { const v = f.value.trim(); if (v !== find(t.id)?.t) api.save(list().map((x) => (x.id === t.id ? { ...x, t: v } : x))); };
       f.oninput = () => { clearTimeout(f.t); f.t = setTimeout(keep, 500); };
       f.onblur = () => { clearTimeout(f.t); keep(); };

@@ -103,6 +103,7 @@ function heap(dropped) {
     b.setAttribute("aria-label", wide && now?.id === n.id ? `${n.name}, aberto. Tocar mostra em 3D` : `Pegar o caderno ${n.name}`); b.onclick = async () => { if (wide) return takeDown(n.id); if (!grabbed && (await pickUp(find(n.id))) === false) openNotebook(n.id); }; b.addEventListener("pointerdown", (e) => reach(e, n.id));
     t.append(b); return t;
   }));
+  if (wide) for (const e of tiles.querySelectorAll("b")) { let z = 20; while (z > 14 && e.scrollWidth > e.clientWidth) e.style.fontSize = --z + "px"; }      // a long name is written smaller rather than cut
   $("shelf").scrollTop = y; $("topNew").hidden = !ready; $("none").textContent = !ready ? "" : all.length ? "Toque num caderno para abrir" : "Crie o primeiro caderno no +";
   const gone = list.length - all.length; $("binOpen").hidden = !gone; $("binOpen").textContent = `lixeira (${gone})`;
 }

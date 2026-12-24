@@ -461,7 +461,7 @@ body.pile.carrying #foot { z-index: 10; }
 #notes .eco::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 9px; border: 1.5px solid currentColor; border-radius: 50%; vertical-align: -1px; }
 #notes .eco.on { opacity: 1; } #notes .eco.on::before { background: #2456a6; border-color: #2456a6; }
 #notes .goto em { font-style: normal; font-size: 13px; line-height: 1; padding: 4px 7px; border-radius: 9px; background: #2456a6; color: #fff; }
-body.bar-side #notes .nline.low { flex-wrap: wrap; justify-content: flex-start; }
+body.bar-side #notes .nline.low, body.broad #notes .nline.low { flex-wrap: wrap; justify-content: flex-start; }
 
 /* ================================================================ writing by hand */
 .page .ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -513,7 +513,7 @@ body.broad #shelf { visibility: visible; z-index: 7; right: auto; left: calc(var
 body.broad #top { padding: 0 0 0 14px; height: 58px; } body.broad #top h1 { font-size: 24px; } body.broad #topNew { width: 48px; height: 48px; }
 body.broad #tiles { margin-top: 8px; }
 body.broad .tile.card { left: 12px; }
-body.broad .tile.card b { left: 16px; right: 34px; top: 20px; font-size: 20px; } body.broad .tile.card small { left: 16px; right: 30px; top: 48px; font-size: 14px; }
+body.broad .tile.card b { left: 16px; right: 22px; top: 20px; font-size: 20px; } body.broad .tile.card small { left: 16px; right: 30px; top: 48px; font-size: 14px; }
 body.broad .tile.card u { right: -10px; width: 24px; }
 body.broad .tile.card.here .cover::after { content: ""; position: absolute; left: 0; top: 14px; width: 5px; height: 60px; border-radius: 0 3px 3px 0; background: #f3ecd9; }
 body.broad .tile.card .cover:focus-visible { outline: 2px solid #f0e1b4; }
@@ -543,3 +543,4 @@ body.broad #notes .nhead .shut { display: none; }
 body.broad #notes .which button { min-width: 32px; } body.broad #notes button.chip { width: 28px; height: 30px; } body.broad .dots { gap: 3px; }
 body.broad #say { left: calc((100% + var(--x)) / 2); max-width: min(440px, calc(92vw - var(--x))); }
 body.broad.is-shut:not(.flying) #none { display: block; position: absolute; left: var(--pw); right: 0; top: 46%; margin: 0; text-align: center; font-size: 22px; color: rgba(233, 226, 207, .5); pointer-events: none; }
+@media (max-width: 430px) { #bar button { font-size: 10.5px; } }
