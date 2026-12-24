@@ -1,6 +1,6 @@
 // Cadernos. A desk with notebooks on it; one can be picked up, opened and written in, then put back in its place.
-import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone, topGap } from "./util.js";
-import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, open, close } from "./book.js";
+import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone, topGap, broad } from "./util.js";
+import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, columns, open, close } from "./book.js";
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
@@ -8,6 +8,7 @@ import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, re
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
+import { want, lay, lanes, setPile, setCol, paintPages, initSide } from "./side.js";
 import * as pwa from "./pwa.js";
 import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk } from "./ink.js";
 import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
@@ -55,7 +56,7 @@ function lying(n, size) {                                   // the shut book: it
   return l;
 }
 // On a phone the notebooks lie in a pile, each showing its head and the sticky tabs at its edge. A tap takes one out into the hand.
-const pile = () => phone(), piled = () => document.body.classList.contains("pile");
+const pile = () => phone() || broad(), piled = () => document.body.classList.contains("pile");
 function desk(dropped = "") {
   if (!book.meta) return;                                   // a resize can come before the desk is there
   document.body.classList.toggle("pile", pile());
@@ -86,23 +87,23 @@ function desk(dropped = "") {
 }
 const face = (w) => { const C = book.meta.cover.closed, iw = w / C.w; return { w, h: Math.round((C.h * iw) / 1.5), iw, ih: iw / 1.5, x: C.x * iw, y: C.y * (iw / 1.5) }; };
 function heap(dropped) {
-  const all = alive(), W = Math.min(innerWidth, 430), f = face(W - 46), y = $("shelf").scrollTop;
+  const all = alive(), wide = broad(), W = wide ? columns().p : Math.min(innerWidth, 430), f = face(W - (wide ? 34 : 46)), y = $("shelf").scrollTop;
   const room = innerHeight - topGap() - 78 - 64, step = Math.round(clamp((room - f.h * 0.52) / Math.max(1, all.length - 1), 86, 132));
   tiles.style.cssText = `width:${W}px;height:${all.length ? step * (all.length - 1) + f.h : 200}px`;
   tiles.replaceChildren(...all.map((n, i) => {
     const c = cover(n.cover), t = make("div", "tile card"), b = make("button", "cover"), skin = make("i", "skin"), count = n.pages.filter(Boolean).length, tabs = [...(n.tabs || [])].sort((a, z) => a.y - z.y);
     t.dataset.id = n.id; t.dataset.low = i < all.length - 1 ? step : ""; t.style.top = step * i + "px";
-    if (now?.id === n.id || inAir === n.id) t.classList.add("out"); if (n.id === dropped) t.classList.add("drop");
+    if ((now?.id === n.id && !wide) || inAir === n.id) t.classList.add("out"); if (now?.id === n.id && wide) { t.classList.add("here"); b.setAttribute("aria-current", "true"); } if (n.id === dropped) t.classList.add("drop");
     b.type = "button"; b.style.width = f.w + "px"; b.style.height = f.h + "px"; b.classList.add(c);
     skin.style.cssText = `background:url("art/out/${c}-cover.webp") ${-f.x}px ${-f.y}px / ${f.iw}px ${f.ih}px no-repeat`;
     const band = step - 30, each = Math.min(24, band / Math.max(1, tabs.length));
     tabs.forEach((q, j) => { const e = make("u"); e.style.cssText = `top:${22 + j * each}px;height:${Math.max(5, each - 5)}px;background:${TINT[q.c]?.[0] || TINT[0][0]}`; b.append(e); });
     const name = make("b", "", n.name); name.style.fontFamily = family(n.font);
-    b.append(skin, name, make("small", "", (count ? `${count} ${count === 1 ? "página" : "páginas"}` : "em branco") + (tabs.length ? `, ${tabs.length} post-it${tabs.length > 1 ? "s" : ""}` : "")));
-    b.setAttribute("aria-label", `Pegar o caderno ${n.name}`); b.onclick = async () => { if (!grabbed && (await pickUp(find(n.id))) === false) openNotebook(n.id); }; b.addEventListener("pointerdown", (e) => reach(e, n.id));
+    b.append(skin, name, make("small", "", (count ? `${count} ${count === 1 ? "página" : "páginas"}` : "em branco") + (tabs.length && !wide ? `, ${tabs.length} post-it${tabs.length > 1 ? "s" : ""}` : "")));
+    b.setAttribute("aria-label", wide && now?.id === n.id ? `${n.name}, aberto. Tocar mostra em 3D` : `Pegar o caderno ${n.name}`); b.onclick = async () => { if (wide) return takeDown(n.id); if (!grabbed && (await pickUp(find(n.id))) === false) openNotebook(n.id); }; b.addEventListener("pointerdown", (e) => reach(e, n.id));
     t.append(b); return t;
   }));
-  $("shelf").scrollTop = y; $("topNew").hidden = !ready;
+  $("shelf").scrollTop = y; $("topNew").hidden = !ready; $("none").textContent = !ready ? "" : all.length ? "Toque num caderno para abrir" : "Crie o primeiro caderno no +";
   const gone = list.length - all.length; $("binOpen").hidden = !gone; $("binOpen").textContent = `lixeira (${gone})`;
 }
 $("topNew").onclick = () => settings(null);
@@ -113,9 +114,29 @@ function toPile(id) {                                       // a book just shut 
   tileOf(id).scrollIntoView({ block: "nearest" });
   const g = geometry(), C = book.meta.cover.closed, h = C.h * g.H, w = (C.w * g.W), s = slot(id), im = tileOf(id).querySelector(".skin").cloneNode(), k = w / s.w;
   im.id = "fly"; im.style.left = s.x + "px"; im.style.top = s.y + "px"; im.style.width = s.w + "px"; im.style.height = s.h + "px"; $("desk").append(im); document.body.classList.add("landing");
-  const cut = s.low == null ? 0 : s.h - (s.low - s.y), x = innerWidth / 2 - (s.x + s.w / 2), y = g.oT + C.y * g.H + h / 2 - (s.y + s.h / 2);
-  const a = im.animate([{ transform: `translate(${x}px,${y}px) scale(${k})`, clipPath: "inset(0 0 0 0)" }, { transform: `translate(${x * 0.1}px,${y * 0.1 - 40}px) scale(${1 + (k - 1) * 0.1})`, clipPath: `inset(0 0 ${cut}px 0)`, offset: 0.75 }, { transform: "none", clipPath: `inset(0 0 ${cut}px 0)` }], { duration: 460, easing: "ease-in-out", fill: "forwards" });
+  const cut = s.low == null ? 0 : s.h - (s.low - s.y), x = g.mid - (s.x + s.w / 2), y = g.oT + C.y * g.H + h / 2 - (s.y + s.h / 2);
+  const a = im.animate([{ transform: `translate(${x}px,${y}px) scale(${k})`, clipPath: "inset(0 0 0 0)" }, { transform: `translate(${x * 0.1}px,${y * 0.1 - 40}px) scale(${1 + (k - 1) * 0.1})`, clipPath: `inset(0 0 ${cut}px 0)`, offset: 0.75 }, { transform: "none", clipPath: `inset(0 0 ${cut}px 0)` }], { duration: broad() ? 280 : 460, easing: "ease-in-out", fill: "forwards" });
   return a.finished.then(() => { tileOf(id)?.classList.remove("out"); im.remove(); requestAnimationFrame(() => document.body.classList.remove("landing")); });
+}
+async function fromPile(id) {                               // the way out of the pile on a wide screen: up before your eyes, facing front
+  const t = tileOf(id); t.scrollIntoView({ block: "nearest" });
+  const g = geometry(), C = book.meta.cover.closed, h = C.h * g.H, k = (C.w * g.W) / slot(id).w, s = slot(id), im = t.querySelector(".skin").cloneNode();
+  im.id = "fly"; im.style.left = s.x + "px"; im.style.top = s.y + "px"; im.style.width = s.w + "px"; im.style.height = s.h + "px"; $("desk").append(im); document.body.classList.add("flying");
+  const cut = s.low == null ? 0 : s.h - (s.low - s.y), x = g.mid - (s.x + s.w / 2), y = g.oT + C.y * g.H + h / 2 - (s.y + s.h / 2);
+  await Promise.race([im.animate([{ transform: "none", clipPath: `inset(0 0 ${cut}px 0)` }, { transform: `translate(${x * 0.25}px,${y * 0.25 - 20}px) scale(${1 + (k - 1) * 0.25})`, clipPath: "inset(0 0 0 0)", offset: 0.3 }, { transform: `translate(${x}px,${y}px) scale(${k})`, clipPath: "inset(0 0 0 0)" }], { duration: 300, easing: "ease-in-out", fill: "forwards" }).finished, wait(900)]);
+  return () => { im.remove(); document.body.classList.remove("flying"); };
+}
+let swapping = false;
+async function takeDown(id) {                                 // a tap on the pile: that one opens; on the one already open, it is seen in 3D
+  if (grabbed || swapping || opening || ui.modal || !find(id)) return;
+  swapping = true;
+  try {
+    const same = now?.id === id;
+    if (book.state === "open") { await closeNotebook(); if (book.state !== "shut") return; }
+    if (book.state !== "shut") return;
+    if (same) { lanes(false); if ((await pickUp(find(id))) !== false) return; }
+    await openNotebook(id, { fly: true });
+  } finally { swapping = false; }
 }
 $("binOpen").onclick = bin;
 $("cloud").onclick = () => cloud();
@@ -124,7 +145,7 @@ let grabbed = false, reaching = null, inAir = "";
 function reach(e, id) {
   grabbed = false; if (e.button !== 0 || carry) return;
   const r = (reaching = { id, pid: e.pointerId, x: e.clientX, y: e.clientY, mouse: e.pointerType === "mouse" });
-  setTimeout(() => { if (reaching === r && !ui.modal && book.state === "shut") { reaching = null; grabbed = true; carryOff(r); } }, 380);
+  setTimeout(() => { if (reaching === r && !ui.modal && (book.state === "shut" || (broad() && book.state === "open"))) { reaching = null; grabbed = true; carryOff(r); } }, 380);
 }
 // Held still for a moment, a notebook comes loose and can be carried to another place among the others.
 let carry = null, order = [];
@@ -180,6 +201,7 @@ addEventListener("keydown", (e) => { if (carry && e.key === "Escape") { e.stopIm
 addEventListener("pointermove", (e) => {
   if (carry && e.pointerId === carry.pid) { carry.px = e.clientX; carry.py = e.clientY; return; }
   const r = reaching;
+  if (r && broad() && r.mouse && book.state !== "shut") return;
   if (!r || e.pointerId !== r.pid) return;
   const dx = Math.abs(e.clientX - r.x), dy = Math.abs(e.clientY - r.y);
   if (Math.hypot(dx, dy) < (r.mouse ? 6 : 10)) return;
@@ -201,13 +223,18 @@ function place() {                                          // the book in hand 
   const r = tileOf(now?.id)?.querySelector(".cover").getBoundingClientRect();
   if (r) { book.rest = { x: r.left, y: r.top }; book.size = r.width; }
 }
+let wasBroad = broad();
 addEventListener("resize", () => {
+  if (wasBroad !== broad()) {                                 // turned on its side, or the window made narrow
+    wasBroad = broad(); if (notesOpen()) { closing = true; openNotes(false, pageInView() % 2); closing = false; } plain();
+  }
+  lanes(!!now, 0);
   if ((activeDoc() && book.frozen) || document.body.classList.contains("naming")) return refit();
   if (carry) return carryEnd(false);
   if (book.state === "shut") { if (!inAir) desk(); } else if (book.state === "open") { desk(); place(); draw(); }
 });
 // The caret must never scroll the desk or a page out of place: only these three lists scroll.
-document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "notes"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
+document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "notes", "pagelist"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- a phone shows one page at a time
@@ -241,12 +268,13 @@ function dress(n) {                                         // the look a notebo
   $("desk").style.setProperty("--stampfont", family(n.font));
 }
 let opening = false;
-async function openNotebook(id, { page = null, lead = null } = {}) {      // lead: it is in the hand, and is brought round to face front first
+async function openNotebook(id, { page = null, lead = null, fly = false } = {}) {      // lead: it is in the hand, and is brought round to face front first
   if (book.state !== "shut" || (ui.modal && !lead) || opening) return;
   opening = true;
   const n = find(id), saved = page !== null ? page : Number.isInteger(n.mark) ? n.mark : prefs.get("at." + id, null);   // at the ribbon; with none laid, where it was left
   try { await loadArt(cover(n.cover)); } catch { opening = false; (await lead?.())?.(); return say("Não consegui carregar esse caderno. Confira a conexão."); }
-  now = { id, off: null, first: true };
+  now = { id, off: null, first: true }; prefs.set("last", id);
+  const over = lead ? want.pile : 1; if (broad()) { book.pile = over; book.col = want.col ? 1 : 0; lay(); }      // it is still coming out of the pile
   dress(n); stamp(); placePages(); place();
   setNotebook(n, saved ? saved >> 1 : 0);
   resetNotes(); plain(); drawTabs(); clearHistory(); rest();
@@ -260,12 +288,13 @@ async function openNotebook(id, { page = null, lead = null } = {}) {      // lea
   const offPages = store.watchPages(id, (rows, sure) => { if (now?.id === id) arrive(rows, sure, saved, slow); },
     () => { clearTimeout(slow); say("Perdi a conexão com este caderno. Feche e abra de novo.", 0); });
   now.off = () => { offPages(); offInk(); };
-  tileOf(id).classList.add("out");
-  const done = lead ? await lead() : null;
+  if (!broad()) tileOf(id).classList.add("out"); else { desk(); paintPages(); }
+  const done = lead ? await lead() : fly ? await fromPile(id) : null;
   if (done) requestAnimationFrame(() => requestAnimationFrame(done));      // the drawn book is there before the solid one goes
-  const opened = open({ from: lead ? 0.52 : 0, hovered: !lead && matchMedia("(hover: hover)").matches && tileOf(id).matches(":hover") });
+  const opened = open({ from: lead || fly ? 0.52 : 0, ms: fly ? 700 : 1000, hovered: !lead && !fly && matchMedia("(hover: hover)").matches && tileOf(id).matches(":hover") });
   opening = false;
   await opened;
+  if (broad() && now?.id === id) { lanes(true); if (want.col === "tabs") { for (let k = 0; k < 40 && !pages.ready && now?.id === id; k++) await wait(100); if (now?.id === id && want.col === "tabs") openNotes(true); } }
 }
 function arrive(rows, sure, saved, slow) {
   whenIdle(() => {
@@ -284,23 +313,28 @@ function arrive(rows, sure, saved, slow) {
     sync();
   });
 }
+let closing = false;                                         // the column comes back as it was with the next notebook
 async function closeNotebook() {
-  if (book.state !== "open" || ui.modal) return;
+  if (book.state !== "open" || ui.modal || closing) return;
+  closing = true; try { await shutBook(); } finally { closing = false; }
+}
+async function shutBook() {
   activeDoc()?.blur(); pick(null); const slip = book.slip || book.wide; toggleFormat(false); if (notesOpen()) openNotes(false, pageInView() % 2); if (slip) await wait(380);
   prefs.set("at." + now.id, pageInView());
   await settled(); await fit(); await settled(); plain();
   rest(); setReady(false); desk(); place();
   store.flush();
   const id = now.id;
-  if (!(await close(piled() ? { to: 0.52, ms: 560, landing: () => toPile(id) } : {}))) return;
+  if (!(await close(piled() ? { to: 0.52, ms: broad() ? 340 : 560, landing: () => toPile(id) } : {}))) return;
   now.off?.(); now = null;
+  if (broad() && !swapping) lanes(false);
   desk();
 }
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!sheet.hidden) return shutSheet();
   if (ui.modal) return;
-  if (notesOpen()) openNotes(false, pageInView() % 2); else if (picked()) pick(null); else if (activeDoc()) activeDoc().blur(); else if (zoomed()) fit(); else closeNotebook();
+  if (notesOpen()) openNotes(false, pageInView() % 2); else if (picked()) pick(null); else if (activeDoc()) activeDoc().blur(); else if (zoomed()) fit(); else if (!broad()) closeNotebook();
 });
 // A click on the desk closes the book, but only a plain click that both starts and ends clear of it; while writing, it only puts the pen down.
 const clearOfBook = (x, y) => { const b = geometry().book, pad = phone() ? 2 : b.w * 0.03; return x < b.x - pad || x > b.x + b.w + pad || y < b.y - pad || y > b.y + b.h + pad; };
@@ -308,7 +342,7 @@ let deskDown = null;
 addEventListener("pointerdown", (e) => { deskDown = book.state === "open" && e.button === 0 && !activeDoc() && !picked() && clearOfBook(e.clientX, e.clientY) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
 $("desk").addEventListener("click", (e) => {
   const d = deskDown; deskDown = null;
-  if (book.state !== "open" || ui.modal || !d || turning()) return;
+  if (book.state !== "open" || ui.modal || !d || turning() || broad()) return;      // on a wide screen the pile is right there: a stray click closes nothing
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && performance.now() - d.t < 700) closeNotebook();
 });
 initRibbon({
@@ -331,8 +365,24 @@ initInk({
   opened(on, i) { pwa.hold(on); if (on) return; store.flush(); sync(); drawTabs(); buttons(); lookAt(i); book.pan = panAim = i % 2; draw(); },
 });
 initTabs({ page: () => pageInView(), pan: panTo, say, save: setTabs, synced: () => !!pwa.connected(),
-  opened(on) { if (on && !document.body.classList.contains("bar-side")) plain(); $("tool-tabs").classList.toggle("on", on); if (on) toggleFormat(false); makeRoom(on && document.body.classList.contains("bar-side")); } });
+  goto,
+  opened(on) {
+    if (broad()) { $("tool-tabs").classList.toggle("on", on); if (on) setCol("tabs"); else if (!closing && want.col === "tabs") setCol(""); return; }
+    if (on && !document.body.classList.contains("bar-side")) plain(); $("tool-tabs").classList.toggle("on", on); if (on) toggleFormat(false); makeRoom(on && document.body.classList.contains("bar-side")); } });
 
+function goto(i) {                                          // from the column straight to a page
+  if (book.state !== "open" || ui.modal) return;
+  activeDoc()?.blur(); pick(null); lookAt(i);
+  if (zoomed()) return turnTo(i - pageInView());
+  whenIdle(() => { flipTo(i >> 1); lookAt(i); });
+}
+function showCol(m) {                                       // the column: the pages, the sticky tabs, or put away
+  if (book.state !== "open" || ui.modal) return;
+  if (m === "tabs") return notesOpen() ? null : whenIdle(() => { if (!notesOpen()) openNotes(true); });   // a page may still be going over
+  if (notesOpen()) { closing = true; openNotes(false, pageInView() % 2); closing = false; }
+  setCol(m);
+}
+initSide({ go: goto, show: showCol });
 onClose((d) => zoomed() && (turnTo(d), true));
 initZoom({
   leaf(i) { activeDoc()?.blur(); pick(null); if (i >> 1 !== pages.spread) show(i >> 1); lookAt(i); panRun++; book.pan = panAim = i % 2; },
@@ -373,7 +423,7 @@ function settings(id) {
     const cur = inHand ? { ...pages.nb } : find(id), rec = isNew ? n : { ...cur, name: n.name, cover: n.cover, font: n.font, rule: n.rule };
     list = isNew ? [...list, rec] : list.map((x) => (x.id === id ? rec : x));
     store.saveNotebook(rec); shutSheet();
-    if (!inHand) return desk(isNew ? rec.id : "");
+    if (!inHand) { desk(isNew ? rec.id : ""); if (isNew && broad()) takeDown(rec.id); return; }
     pages.nb = rec; dress(rec); stamp(); desk();
     if (cover(rec.cover) !== book.color) whenIdle(async () => { try { await loadArt(cover(rec.cover)); } catch { say("Essa capa não carregou."); } });
   };
@@ -503,11 +553,13 @@ async function exportBook(id) {
 }
 
 // ---------------------------------------------------------------- start
-initEdit({ close: closeNotebook, settings: () => settings(now?.id), stuck: () => drawTabs(), tabs: () => openNotes(), ink: openInk, lettering() { if (notesOpen()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
+initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol(want.col === "pages" ? "" : "pages"), settings: () => settings(now?.id), stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
+// On a wide screen a book is always open, so a new version waits for a minute without a touch; it reopens at the same page.
+let touched = -60000; for (const n of ["pointerdown", "keydown", "wheel"]) addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
 window.__cad = { book, pages, ui, turn: turnDebug, store, goCaret, pose(v) { book.t = v; book.state = v >= 1 ? "open" : v > 0 ? "moving" : "shut"; draw(); }, get list() { return list; } };
-if (!window.__localDb) pwa.install(() => book.state === "shut" && !ui.modal && !inAir && !carry);
+if (!window.__localDb) pwa.install(() => !ui.modal && !inAir && !carry && !opening && !swapping && (book.state === "shut" || (broad() && book.state === "open" && !activeDoc() && !inking() && performance.now() - touched > 60000)));
 await metaReady;
 document.fonts?.ready.then(() => { if (book.state === "shut") desk(); });
 say("Trazendo seus cadernos…", 0);
@@ -518,7 +570,7 @@ else store.watchOrder((ids) => {
   order = ids; const was = list.map((n) => n.id).join(); list = [...list].sort(byPlace);
   if (list.map((n) => n.id).join() !== was && book.state !== "moving" && !inAir && !carry) desk();
 }), store.watchNotebooks((rows, sure) => {
-  if (sure && !ready) { ready = true; clearTimeout(late); say(""); netWord(); $("cloud").hidden = false; }
+  if (sure && !ready) { ready = true; clearTimeout(late); setTimeout(() => { const a = alive(); if (broad() && !now && !ui.modal && a.length) openNotebook((find(prefs.get("last", "")) && !find(prefs.get("last", "")).trash ? prefs.get("last", "") : a[0].id), { fly: true }); }, 60); say(""); netWord(); $("cloud").hidden = false; }
   const old = new Map(list.map((n) => [n.id, n])), was = JSON.stringify(list);
   const next = rows.map((r) => (old.has(r.id) && (store.isPending("cadernos/" + r.id) || (old.get(r.id).u || 0) > (r.u || 0)) ? old.get(r.id) : { ...r, name: String(r.name || "sem nome"), pages: Array.isArray(r.pages) ? r.pages : [], tabs: (Array.isArray(r.tabs) ? r.tabs : []).filter((t) => t && Number.isInteger(t.p) && t.p >= 0), created: String(r.created || "") }));
   for (const n of list) if (store.isPending("cadernos/" + n.id) && !next.some((x) => x.id === n.id) && !rows.some((r) => r.id === n.id)) next.push(n);

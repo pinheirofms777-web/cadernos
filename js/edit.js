@@ -36,7 +36,7 @@ function shifted(from, by) {                                // pages came or wen
 }
 export function putInk(i, k) {                              // the strokes of a page, as they now are; the page itself is made on the first
   const p = pageFor(i), had = filled(p);
-  pages.ink.set(p.id, { k, u: Date.now() }); saveInk(p.id, p.nb, k);
+  pages.ink.set(p.id, { k, u: Date.now() }); saveInk(p.id, p.nb, k); dispatchEvent(new Event("cad-put"));
   if (!had && k.length) put(i, { at: new Date().toISOString() });
 }
 export function setTabs(tabs) { setList(pages.nb.pages, { tabs }); buttons(); }
@@ -60,7 +60,7 @@ function put(i, patch, own = null) {                        // own: the element 
   if (!filled(was) && filled(p)) p.at = new Date().toISOString();
   pages.map.set(p.id, p);
   if (own) own._p = p;
-  savePage(p);
+  savePage(p); dispatchEvent(new Event("cad-put"));
   return p;
 }
 function travel(from, to) {
@@ -337,6 +337,7 @@ function lit() {
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const TOOLS = [
   ["desk", "mesa", "Fechar e voltar à mesa", '<rect x="3.5" y="4" width="7" height="9" rx="1"/><rect x="13.5" y="4" width="7" height="9" rx="1"/><path d="M3 17.5h18M6 17.5V21M18 17.5V21"/>', () => api.close()],
+  ["col", "páginas", "Mostrar as páginas e os post-its", '<rect x="3.5" y="4" width="6.5" height="7" rx="1"/><rect x="3.5" y="13.5" width="6.5" height="7" rx="1"/><path d="M13.5 6h7M13.5 9h4M13.5 15.5h7M13.5 18.5h4"/>', () => api.col()],
   ["text", "letra", "Fontes, tamanhos e cores", '<path d="M3 18 8 6l5 12M4.8 14h6.4"/><path d="M20.5 18v-6.2M20.5 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>', () => toggleFormat()],
   ["ink", "à mão", "Escrever à mão nesta página", '<path d="M4 20l1-4L16.5 4.5a1.8 1.8 0 0 1 2.6 0l.4.4a1.8 1.8 0 0 1 0 2.6L8 19z"/><path d="M12 20h8"/>', () => { if (pages.ready && !turning()) { activeDoc()?.blur(); pick(null); api.ink(pageInView()); } }],
   ["pic", "imagem", "Colar uma imagem", '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3.5 3 3-2.5 4.5 4"/>', () => choose()],

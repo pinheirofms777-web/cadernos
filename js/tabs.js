@@ -1,7 +1,7 @@
 // Sticky tabs along the edge of the pages. Each is stuck to one page and pokes out past the paper, so all of them show
 // whatever page is open: those of the pages already turned on the left, those still to come on the right. A tap goes there.
 // A tab is { id, p: page index, y: 0..1 down the page, c: colour, t: name, e: 1 when its page goes to Eco }, kept with the notebook.
-import { $, make, clamp, lerp, easeInOutCubic, tween, ui, phone, wait } from "./util.js";
+import { $, make, clamp, lerp, easeInOutCubic, tween, ui, phone, wait, broad } from "./util.js";
 import { book, draw, geometry, quad } from "./book.js";
 import { pages } from "./pages.js";
 import { onTurn, turning, whenIdle, flipTo } from "./turn.js";
@@ -113,8 +113,9 @@ flat.addEventListener("click", (e) => { if (e.target.closest?.(".tab, .flag")) e
 flat.addEventListener("keydown", (e) => { const el = e.target.closest?.(".tab"); if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); go(find(el.dataset.id).p); } }, true);
 async function go(p) {
   document.activeElement?.blur?.();
-  const near = !document.body.classList.contains("bar-side");
+  const near = !broad() && !document.body.classList.contains("bar-side");
   if (near && !panel.hidden) { await flipTo(p >> 1); target = p; return openNotes(false, p % 2); }   // seen whole: it turns there, then the page comes close
+  if (broad()) { target = p; return api.goto(p); }
   whenIdle(() => { flipTo(p >> 1); api.pan(p % 2, 620); target = p; });
 }
 
@@ -180,7 +181,7 @@ export function openNotes(on = panel.hidden, side = null) {
   api.opened(on);
   panel.hidden = !on; document.body.classList.toggle("noting", on);
   if (on) { rows(); panel.querySelector(".edit")?.scrollIntoView({ block: "nearest" }); }
-  const wide = on && !document.body.classList.contains("bar-side") ? 1 : 0, from = book.wide || 0, id = ++run;
+  const wide = on && !broad() && !document.body.classList.contains("bar-side") ? 1 : 0, from = book.wide || 0, id = ++run;
   if (side !== null && phone() && from) { book.pan = side; api.pan(side, 1); }
   document.body.classList.toggle("whole", !!wide);
   if (from !== wide) return tween(360, (k) => { if (id === run) { book.wide = lerp(from, wide, easeInOutCubic(k)); draw(); } });

@@ -8,6 +8,8 @@ export const sineInOut = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 export const frame = () => new Promise((r) => requestAnimationFrame(r));
 // Under 700px wide the diary is laid out for a phone: one page at a time.
 export const phone = () => innerWidth < 700;
+// A computer or an iPad on its side: the pile and the pages stay beside the book.
+export const broad = () => innerWidth >= 820 && innerWidth > innerHeight && prefs.get("broad", true);
 export const deviceWord = () => (phone() || matchMedia("(pointer: coarse)").matches ? "device" : "computer");
 export const coarse = () => matchMedia("(pointer: coarse)").matches;
 // What the system keeps of the top of the page (css --top): nothing is laid out there.

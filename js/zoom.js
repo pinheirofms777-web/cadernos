@@ -10,6 +10,7 @@ const flat = $("flat"), chip = $("zchip"), NEAR = 1.05;
 let api = { kept: () => false, changed() {} };
 let g0 = null, aim = null, run = 0;                           // g0: the layout under the stretched picture; aim: where it is being taken
 export const zoomed = () => (aim || book.zoom).k > 1;
+const over = (e) => !!e.target.closest?.("#desk") && !e.target.closest("#shelf, #col");
 const live = () => book.state === "open" && !ui.modal && !book.wide;
 
 function begin() { run++; if (!g0) { g0 = geometry(); aim = { ...book.zoom, cx: g0.cx, cy: g0.cy }; } }
@@ -77,7 +78,7 @@ function letGo(p) {                                           // whatever that f
 const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; };
 addEventListener("pointerdown", (e) => {
   if (e.mine) return;
-  if (!live() || !e.target.closest?.("#desk") || (e.pointerType === "mouse" && e.button)) return;
+  if (!live() || !over(e) || (e.pointerType === "mouse" && e.button)) return;
   if (e.isPrimary) pts.clear();                                // a finger whose end was never told
   const p = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, target: e.target, t: performance.now() };
   if (e.isPrimary) { two = null; one = null; }
@@ -134,14 +135,14 @@ function glide(vx, vy) {                                      // px per ms, dyin
 let rest = 0;
 const soon = () => { clearTimeout(rest); const mine = run; rest = setTimeout(() => { if (mine === run) commit(); }, 140); };
 addEventListener("wheel", (e) => {
-  if (!live() || !e.target.closest?.("#desk")) return;
+  if (!live() || !over(e)) return;
   const close = e.ctrlKey || e.metaKey; if (!close && !zoomed()) return;
   eat(e); begin(); const u = e.deltaMode === 1 ? 16 : 1, p = { x: e.clientX, y: e.clientY };
   if (close) carry(aim.k * Math.exp(-clamp(e.deltaY * u, -60, 60) * 0.01), p); else carry(aim.k, p, { x: p.x - e.deltaX * u, y: p.y - e.deltaY * u });
   soon();
 }, { capture: true, passive: false });
 let pinch = 0;                                                // Safari on the Mac tells of a trackpad pinch this way
-addEventListener("gesturestart", (e) => { if (!pts.size && live() && e.target.closest?.("#desk")) { begin(); pinch = aim.k; } });
+addEventListener("gesturestart", (e) => { if (!pts.size && live() && over(e)) { begin(); pinch = aim.k; } });
 addEventListener("gesturechange", (e) => { if (!pinch || pts.size || !live()) return; e.preventDefault(); begin(); carry(pinch * e.scale, { x: e.clientX, y: e.clientY }); });
 addEventListener("gestureend", () => { if (pinch && aim) commit(); pinch = 0; });
 addEventListener("keydown", (e) => {

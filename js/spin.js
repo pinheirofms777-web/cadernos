@@ -225,7 +225,7 @@ async function openAt(page = null) {                                   // it com
   const id = S.n.id;
   api.open(id, page, async () => {
     const g = geometry(), h = CROP.h * g.H;
-    await go({ x: innerWidth / 2, y: g.oT + (CROP.y + CROP.h / 2) * g.H, h: h * 0.965, q: new THREE.Quaternion(), whole: true }, 520);
+    await go({ x: g.mid, y: g.oT + (CROP.y + CROP.h / 2) * g.H, h: h * 0.965, q: new THREE.Quaternion(), whole: true }, 520);
     return end;
   });
 }

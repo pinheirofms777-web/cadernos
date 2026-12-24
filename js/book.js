@@ -1,6 +1,6 @@
 // The book as an object: rendered frames while it lifts off the desk, then a flat CSS book whose cover swings.
 // One pose function, t 0 (shut on the desk) to 1 (open, filling the stage).
-import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap } from "./util.js";
+import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap, broad } from "./util.js";
 
 const FRAMES = 20;
 
@@ -13,6 +13,7 @@ export const book = {
   shift: 0, frozen: 0,                   // while writing: moved up clear of the keyboard; the height the page had before it
   pan: 1,                                // on a phone, which page is in view: 0 the left one, 1 the right one
   zoom: { k: 1, cx: 0.5, cy: 0.5 }, live: "",     // how close the page is, and which point of the book is in the middle; live: the stretch while fingers move
+  pile: 1, col: 0,                       // on a wide screen, how far out the pile and the column of pages are
   t: 0, state: "shut",                   // shut | moving | open
   hoverStart: 0,                         // 1 when the motion began from the hovered pose
 };
@@ -96,13 +97,17 @@ export async function loadArt(color) {
 
 // Everything that depends on the stage size.
 export const BAR = 56;                                          // px kept for the tools when they lie along the top
+export function columns() {
+  const b = broad(), p = b ? (innerWidth < 1200 ? 168 : 196) : 0, c = b ? (innerWidth < 1200 ? 216 : 256) : 0;
+  return { p, c, pile: p * book.pile, col: c * book.col };
+}
 export function geometry(near = book.zoom) {
-  const T = topGap(), w = innerWidth, h = (book.frozen || innerHeight) - T, O = book.meta.open, C = book.meta.cover;
+  const lanes = columns(), X = lanes.pile + lanes.col, T = topGap(), w = innerWidth - X, h = (book.frozen || innerHeight) - T, O = book.meta.open, C = book.meta.cover;
   const mid = (b) => b.x + b.w / 2;
   let H = Math.min(h * 1.05, (w * 0.94) / 0.74 / 1.5), W = 1.5 * H, oL = (w - W) / 2, oT = (h - H) / 2;
   const poke = book.tabs ? 0.05 : 0, bw = O.book.w + poke;      // what the tabs add to the book's width
   if (book.tabs && !phone() && (w - O.book.w * W) / 2 >= 74) { W = Math.min(W, (w - 152) / bw); H = W / 1.5; oL = (w - W) / 2; oT = (h - H) / 2; }
-  const side = !phone() && (w - O.book.w * W) / 2 >= 74;        // room for the tools beside the book
+  const side = !phone() && !broad() && (w - O.book.w * W) / 2 >= 74;        // room for the tools beside the book
   if (side && book.slip) {
     const from = 330, W2 = Math.min(W, (w - from - 14) / bw), room = w - from - 14, W1 = lerp(W, W2, book.slip);
     oL = lerp(oL, Math.max((w - W2) / 2, from + Math.min(0, room - bw * W2) - (O.book.x - poke / 2) * W2), book.slip); W = W1; H = W / 1.5; oT = (h - H) / 2;
@@ -134,12 +139,12 @@ export function geometry(near = book.zoom) {
     oL = along(oL, W, B.x, B.w, view.x0 + px, view.x1 - px, near.cx); oT = along(oT, H, B.y, B.h, view.y0 + 10, view.y1 - 14, near.cy); W *= k; H *= k;
   }
   const cx = ((view.x0 + view.x1) / 2 - oL) / W, cy = ((view.y0 + view.y1) / 2 - oT) / H;
-  oT += book.shift + T; view.y0 += T + book.shift; view.y1 += T + book.shift;
+  const slide0 = w / 2 - (oL + (O.leftPage.x + O.leftPage.w - 0.007 - C.closed.x) * W + mid(C.closed) * W);     // slid so the shut book is centred
+  oL += X; view.x0 += X; view.x1 += X; oT += book.shift + T; view.y0 += T + book.shift; view.y1 += T + book.shift;
   const gx = O.leftPage.x + O.leftPage.w;
   const dx = (gx - 0.007 - C.closed.x) * W;                    // shut-cover image, its spine on the gutter (over the ribbon)
-  const slide0 = w / 2 - (oL + dx + mid(C.closed) * W);        // ...then slid so the shut book is centred
   const px = (b) => ({ x: oL + b.x * W, y: oT + b.y * H, w: b.w * W, h: b.h * H });
-  return { W, H, oL, oT, dx, slide0, side, k, cx, cy, view, book: px(O.book), left: px(O.leftPage), right: px(O.rightPage) };
+  return { W, H, oL, oT, dx, slide0, mid: X + w / 2, side, k, cx, cy, view, book: px(O.book), left: px(O.leftPage), right: px(O.rightPage) };
 }
 
 export function pose(t) {
