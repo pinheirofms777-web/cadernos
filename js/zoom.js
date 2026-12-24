@@ -88,48 +88,36 @@ addEventListener("pointerdown", (e) => {
     eat(e); if (!one?.on) for (const q of pts.values()) if (q !== p) letGo(q);
     one = null; begin(); two = { m: mid(), k: aim.k }; return;
   }
-  run++;                                                       // a finger down stops a page still gliding
+  run++;                                                       // a finger down takes over from whatever was moving
   if (aim) commit();
-  if (zoomed() && !api.kept(e)) one = { p, on: false, v: [] };
+  if (zoomed() && !api.kept(e)) one = { p, on: false };
 }, true);
 addEventListener("pointermove", (e) => {
   const p = pts.get(e.pointerId); if (!p || e.mine) return;
   const was = { x: p.x, y: p.y }; p.x = e.clientX; p.y = e.clientY;
-  if (two) { eat(e); if (pts.size < 2) return; const m = mid(); carry((two.k * m.d) / two.m.d, two.last || two.m, m); two.last = m; return; }
+  if (two) { eat(e); if (two.done || pts.size < 2) return; const m = mid(); carry((two.k * m.d) / two.m.d, two.last || two.m, m); two.last = m; return; }
   if (!one) return;
   if (!one.on) {
     if (Math.hypot(p.x - p.x0, p.y - p.y0) < 5) return;
     one.on = true; letGo(p); begin(); was.x = p.x0; was.y = p.y0;
   }
   eat(e); carry(aim.k, was, p);
-  one.v.push({ t: performance.now(), x: p.x, y: p.y }); while (one.v.length > 2 && one.v[one.v.length - 1].t - one.v[0].t > 80) one.v.shift();
 }, true);
 function up(e) {
   const p = pts.get(e.pointerId); if (!p || e.mine) return;
   pts.delete(e.pointerId);
   if (two) {
     eat(e); quiet = performance.now() + 400;
-    if (pts.size) { const q = [...pts.values()][0]; q.x0 = q.x; q.y0 = q.y; two = null; one = { p: q, on: true, v: [] }; return; }
-    two = null; return commit();
+    if (!two.done) { two.done = true; commit(); }              // the first finger to leave ends it: the other one, lifting a little later, moves nothing
+    if (!pts.size) two = null;
+    return;
   }
   if (!one?.on) { one = null; return; }
   eat(e); quiet = performance.now() + 400;
-  const s = one.v, a = s[0], b = s[s.length - 1], dt = a && b ? b.t - a.t : 0; one = null;
-  if (dt < 8 || performance.now() - b.t > 60 || aim.k <= 1) return commit();
-  glide((b.x - a.x) / dt, (b.y - a.y) / dt);
+  one = null; commit();                                        // let go, it stays exactly there: no gliding on
 }
 for (const n of ["pointerup", "pointercancel"]) addEventListener(n, up, true);
 addEventListener("click", (e) => { if (performance.now() < quiet && e.target.closest?.("#desk")) eat(e); }, true);
-function glide(vx, vy) {                                      // px per ms, dying away
-  const mine = run; let last = performance.now();
-  const f = (now) => {
-    if (mine !== run || !aim) return;
-    const dt = Math.min(40, now - last); last = now;
-    carry(aim.k, { x: 0, y: 0 }, { x: vx * dt, y: vy * dt }); const q = Math.exp(-dt / 180); vx *= q; vy *= q;
-    if (Math.hypot(vx, vy) < 0.03) return commit(); requestAnimationFrame(f);
-  };
-  requestAnimationFrame(f);
-}
 
 // ---------------------------------------------------------------- the Mac: trackpad, wheel, keys
 let rest = 0;

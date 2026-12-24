@@ -131,12 +131,12 @@ export function geometry(near = book.zoom) {
   const view = { x0: side ? lerp(78, 326, book.slip) : 0, x1: w, y0: side ? 0 : BAR, y1: h }, k = near.k;
   if (k > 1) {
     const one = phone(), B = one ? (book.pan >= 0.5 ? O.rightPage : O.leftPage) : { x: O.book.x - poke / 2, y: O.book.y, w: bw, h: O.book.h };
-    const along = (at, size, b, n, v0, v1, c) => {
-      const lo = v0, hi = v1, far = n * size * k, l = (v0 + v1) / 2 + (b - c) * size * k;
+    const along = (at, size, b, n, v0, v1, m0, m1, c) => {      // the middle is that of the view itself, the same cx and cy are read back from; the margins only hold the edges
+      const lo = v0 + m0, hi = v1 - m1, far = n * size * k, l = (v0 + v1) / 2 + (b - c) * size * k;
       return (far > hi - lo ? clamp(l, hi - far, lo) : clamp(at + (b + n / 2) * size - far / 2, lo, hi - far)) - b * size * k;
     };
     const px = one && book.tabs ? 32 : 12;
-    oL = along(oL, W, B.x, B.w, view.x0 + px, view.x1 - px, near.cx); oT = along(oT, H, B.y, B.h, view.y0 + 10, view.y1 - 14, near.cy); W *= k; H *= k;
+    oL = along(oL, W, B.x, B.w, view.x0, view.x1, px, px, near.cx); oT = along(oT, H, B.y, B.h, view.y0, view.y1, 10, 14, near.cy); W *= k; H *= k;
   }
   const cx = ((view.x0 + view.x1) / 2 - oL) / W, cy = ((view.y0 + view.y1) / 2 - oT) / H;
   const slide0 = w / 2 - (oL + (O.leftPage.x + O.leftPage.w - 0.007 - C.closed.x) * W + mid(C.closed) * W);     // slid so the shut book is centred
