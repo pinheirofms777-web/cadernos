@@ -381,7 +381,7 @@ function keepClear() {
   if (book.zoom.k > 1) follow(q, !coarse());
   if (!coarse()) return slide(strip);
   const full = book.frozen || innerHeight, seen = Math.min(innerHeight, visualViewport?.height || innerHeight);
-  const floor = seen < full * 0.86 ? seen : full * 0.52, roof = topGap() + (top ? BAR : 8) + strip + 6;
+  const floor = seen < full * 0.86 ? seen : full * 0.52, roof = topGap() + (ui.tabs || 0) + (top ? BAR : 8) + strip + 6;
   const y0 = q.top - book.shift, y1 = q.bottom - book.shift, now = shiftTo;
   if (y0 + now >= roof && y1 + now <= floor - 14) return;
   slide(y1 + strip <= floor - 14 && y0 + strip >= roof ? strip : roof + (floor - roof) * 0.45 - y1);

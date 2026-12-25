@@ -1,4 +1,4 @@
-:root { --night: #121724; --top: 0px; }                /* --night: one plain colour behind everything, the same the system gives its own bar */
+:root { --night: #121724; --top: 0px; --ab: 0px; }                /* --night: one plain colour behind everything, the same the system gives its own bar */
 /* Installed on an iPhone or iPad, the system blurs the first 40 points of the page (iOS 26). Nothing is put there: the page starts --top down. */
 @supports (-webkit-touch-callout: none) { @media (display-mode: standalone) { :root { --top: calc(env(safe-area-inset-top, 0px) + 40px); } } @media (display-mode: standalone) and (max-width: 699px) { :root { --top: calc(env(safe-area-inset-top, 0px) + 24px); } } }
 #edge { position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: var(--top); background-color: var(--night); pointer-events: none; }
@@ -217,7 +217,7 @@ body.is-open #shelf { visibility: hidden; }
 .stamp.red { color: rgba(255, 235, 225, .42); }
 
 /* ================================================================ tools */
-#bar { position: fixed; z-index: 12; display: flex; opacity: 0; pointer-events: none; transition: opacity 200ms; left: 0; right: 0; top: var(--top); height: 52px; justify-content: center; gap: 2px; }
+#bar { position: fixed; z-index: 12; display: flex; opacity: 0; pointer-events: none; transition: opacity 200ms; left: 0; right: 0; top: calc(var(--top) + var(--ab)); height: 52px; justify-content: center; gap: 2px; }
 body:not(.is-open) #bar { visibility: hidden; }
 body.is-open #bar { opacity: 1; pointer-events: auto; }
 #bar button { width: 56px; flex: 0 1 56px; min-width: 0; white-space: nowrap; height: 52px; padding: 0; border: 0; border-radius: 12px; background: none; color: #d9cfb4; cursor: pointer; font: 12px/1.1 var(--hand);
@@ -226,7 +226,7 @@ body.is-open #bar { opacity: 1; pointer-events: auto; }
 #bar button.on { background: rgba(233, 226, 207, .14); color: #fff; }
 #bar button:disabled { opacity: .3; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-body.bar-side #bar { flex-direction: column; left: 10px; right: auto; top: var(--top); bottom: 0; height: auto; gap: 6px; }
+body.bar-side #bar { flex-direction: column; left: 10px; right: auto; top: calc(var(--top) + var(--ab)); bottom: 0; height: auto; gap: 6px; }
 body.bar-side #bar button { width: 58px; height: 58px; flex: none; }
 body.near #bar { background: var(--night); }
 body.near.bar-side #bar { left: 0; width: 78px; align-items: center; }
@@ -243,7 +243,7 @@ body.near.bar-side #bar { left: 0; width: 78px; align-items: center; }
 
 #fmt { position: fixed; z-index: 13; background: #f7f0dd; color: #1d2440; box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .06); }
 #fmt[hidden] { display: none; }
-#fmt { left: 0; right: 0; top: calc(var(--top) + 52px); height: 46px; display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; }
+#fmt { left: 0; right: 0; top: calc(var(--top) + var(--ab) + 52px); height: 46px; display: flex; overflow: auto hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; }
 #fmt::-webkit-scrollbar { display: none; }
 #fmt .grp { display: flex; flex: none; align-items: center; padding: 0 8px; border-right: 1px dashed rgba(29, 36, 64, .25); }
 #fmt .grp > span { display: none; }
@@ -358,7 +358,7 @@ body.whole #ribHit { pointer-events: none !important; }
 #notes { position: fixed; z-index: 13; left: 0; right: 0; top: var(--notes-top, 50%); bottom: 0; box-sizing: border-box; padding: 12px 16px 16px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
   background: #f7f0dd; color: #1d2440; font-size: 18px; line-height: 1.25; box-shadow: 0 -8px 30px rgba(0, 0, 0, .4); --u: 9px; }
 #notes[hidden] { display: none; }
-body.naming:not(.bar-side) #notes { top: calc(var(--top) + 52px); bottom: 45%; }
+body.naming:not(.bar-side) #notes { top: calc(var(--top) + var(--ab) + 52px); bottom: 45%; }
 body.bar-side #notes { left: 80px; right: auto; top: 50%; bottom: auto; translate: 0 -50%; width: 236px; max-height: 90vh; rotate: -.4deg; border-radius: 3px; padding: 12px 14px; font-size: 17px; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
 #notes button:not(.tabbed) { background: none; }
 #notes button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; min-height: 44px; }
@@ -544,3 +544,17 @@ body.broad #notes .which button { min-width: 32px; } body.broad #notes button.ch
 body.broad #say { left: calc((100% + var(--x)) / 2); max-width: min(440px, calc(92vw - var(--x))); }
 body.broad.is-shut:not(.flying) #none { display: block; position: absolute; left: var(--pw); right: 0; top: 46%; margin: 0; text-align: center; font-size: 22px; color: rgba(233, 226, 207, .5); pointer-events: none; }
 @media (max-width: 430px) { #bar button { font-size: 10.5px; } }
+
+/* The notebooks at hand, one tab each, above the tools. With only one open there is nothing to choose and the strip is not there. */
+#abas { position: fixed; z-index: 13; top: var(--top); left: 0; right: 0; height: 44px; display: flex; gap: 2px; padding: 0 6px; box-sizing: border-box; background: var(--night); opacity: 0; pointer-events: none; font: 16px/1 "Mansalva", "Bradley Hand", cursive; }
+#abas[hidden] { display: none; }
+body.is-open #abas { opacity: 1; pointer-events: auto; }
+body.broad #abas { left: var(--x); }
+.aba { flex: 0 1 190px; min-width: 0; display: flex; align-items: center; border-radius: 0 0 9px 9px; border-top: 4px solid var(--c); color: rgba(233, 226, 207, .72); }
+.aba.on { background: #2a3248; color: #fff; }
+.aba button { height: 40px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.aba .go { flex: 1; min-width: 0; padding: 0 4px 0 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aba .x { flex: none; width: 34px; padding: 0; font: 20px/1 system-ui, sans-serif; }
+.aba button:focus-visible { outline: 2px solid #f0e1b4; outline-offset: -2px; }
+@media (hover: hover) { .aba:hover { color: #fff; } }
+@media (max-width: 699px) { #abas { padding: 0 3px; font-size: 14px; } .aba .go { padding: 0 2px 0 6px; } .aba:not(.on) .x { display: none; } .aba.on { flex-shrink: .35; } .aba .x { width: 30px; } }

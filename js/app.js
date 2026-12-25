@@ -59,7 +59,7 @@ function lying(n, size) {                                   // the shut book: it
 const pile = () => phone() || broad(), piled = () => document.body.classList.contains("pile");
 function desk(dropped = "") {
   if (!book.meta) return;                                   // a resize can come before the desk is there
-  document.body.classList.toggle("pile", pile());
+  document.body.classList.toggle("pile", pile()); drawHands();
   if (pile()) return heap(dropped);
   const S = tileSize(), all = alive();
   document.documentElement.style.setProperty("--s", S + "px");
@@ -274,8 +274,20 @@ async function openNotebook(id, { page = null, lead = null, fly = false } = {}) 
   opening = true;
   const n = find(id), saved = page !== null ? page : Number.isInteger(n.mark) ? n.mark : prefs.get("at." + id, null);   // at the ribbon; with none laid, where it was left
   try { await loadArt(cover(n.cover)); } catch { opening = false; (await lead?.())?.(); return say("Não consegui carregar esse caderno. Confira a conexão."); }
-  now = { id, off: null, first: true }; prefs.set("last", id);
-  const over = lead ? want.pile : 1; if (broad()) { book.pile = over; book.col = want.col ? 1 : 0; lay(); }      // it is still coming out of the pile
+  if (broad()) { book.pile = lead ? want.pile : 1; book.col = want.col ? 1 : 0; lay(); }      // it is still coming out of the pile
+  attach(n, saved);
+  if (!broad()) tileOf(id).classList.add("out"); else { desk(); paintPages(); }
+  const done = lead ? await lead() : fly ? await fromPile(id) : null;
+  if (done) requestAnimationFrame(() => requestAnimationFrame(done));      // the drawn book is there before the solid one goes
+  const opened = open({ from: lead || fly ? 0.52 : 0, ms: fly ? 700 : 1000, hovered: !lead && !fly && matchMedia("(hover: hover)").matches && tileOf(id).matches(":hover") });
+  opening = false;
+  await opened;
+  if (broad() && now?.id === id) lanes(true);
+  await tabsBack(id);
+}
+async function tabsBack(id) { if (!broad() || want.col !== "tabs") return; for (let k = 0; k < 40 && !pages.ready && now?.id === id; k++) await wait(100); if (now?.id === id && want.col === "tabs") openNotes(true); }
+function attach(n, saved) {                                  // the book in hand becomes this notebook
+  const id = n.id; now = { id, off: null, first: true }; prefs.set("last", id); keep(id);
   dress(n); stamp(); placePages(); place();
   setNotebook(n, saved ? saved >> 1 : 0);
   resetNotes(); plain(); drawTabs(); clearHistory(); rest();
@@ -289,13 +301,47 @@ async function openNotebook(id, { page = null, lead = null, fly = false } = {}) 
   const offPages = store.watchPages(id, (rows, sure) => { if (now?.id === id) arrive(rows, sure, saved, slow); },
     () => { clearTimeout(slow); say("Perdi a conexão com este caderno. Feche e abra de novo.", 0); });
   now.off = () => { offPages(); offInk(); };
-  if (!broad()) tileOf(id).classList.add("out"); else { desk(); paintPages(); }
-  const done = lead ? await lead() : fly ? await fromPile(id) : null;
-  if (done) requestAnimationFrame(() => requestAnimationFrame(done));      // the drawn book is there before the solid one goes
-  const opened = open({ from: lead || fly ? 0.52 : 0, ms: fly ? 700 : 1000, hovered: !lead && !fly && matchMedia("(hover: hover)").matches && tileOf(id).matches(":hover") });
-  opening = false;
-  await opened;
-  if (broad() && now?.id === id) { lanes(true); if (want.col === "tabs") { for (let k = 0; k < 40 && !pages.ready && now?.id === id; k++) await wait(100); if (now?.id === id && want.col === "tabs") openNotes(true); } }
+}
+
+// ---------------------------------------------------------------- the notebooks at hand: a tab each, above the tools
+const MOST = 5, strip = $("abas");
+let hands = prefs.get("abas", []);                            // [{ id, t: when it was last looked at }], this device only
+const atHand = () => hands.filter((h) => { const n = find(h.id); return n && !n.trash; });
+function keep(id) {
+  const h = hands.find((x) => x.id === id), t = Date.now(); if (h) h.t = t; else hands.push({ id, t });
+  if (atHand().length > MOST) { const old = atHand().reduce((a, b) => (a.t < b.t ? a : b)); hands = hands.filter((x) => x !== old); }
+  prefs.set("abas", hands); drawHands();
+}
+function drawHands() {
+  const l = atHand(), on = l.length > 1, was = ui.tabs || 0; ui.tabs = on ? 44 : 0; strip.hidden = !on;
+  document.documentElement.style.setProperty("--ab", ui.tabs + "px");
+  strip.replaceChildren(...(on ? l : []).map(({ id }) => {
+    const n = find(id), e = make("div", "aba" + (now?.id === id ? " on" : "")), b = make("button", "go", n.name), x = make("button", "x", "×");
+    e.style.setProperty("--c", { black: "#5b5f6b", navy: "#4a66ab", red: "#b3463d", green: "#4d8a66", tan: "#b98350" }[cover(n.cover)]);
+    b.type = x.type = "button"; b.title = n.name; if (now?.id === id) b.setAttribute("aria-current", "true"); b.onclick = () => jump(id);
+    x.setAttribute("aria-label", `Tirar ${n.name} das abas`); x.onclick = () => letGoOf(id); e.append(b, x); return e;
+  }));
+  if (was !== ui.tabs && book.state === "open") draw();
+}
+async function letGoOf(id) {
+  const l = atHand(), i = l.findIndex((h) => h.id === id);
+  if (now?.id === id) { const next = l[i + 1] || l[i - 1]; if (!next || !(await jump(next.id))) return; }
+  hands = hands.filter((h) => h.id !== id); prefs.set("abas", hands); drawHands();
+}
+async function jump(id) {                                     // the open book is another one at once, at the page it was left
+  if (book.state !== "open" || ui.modal || opening || swapping || grabbed || now?.id === id || !find(id)) return false;
+  swapping = true;
+  try {
+    const n = find(id); try { await loadArt(cover(n.cover)); } catch { say("Não consegui carregar esse caderno. Confira a conexão."); return false; }
+    activeDoc()?.blur(); pick(null); toggleFormat(false);
+    if (notesOpen()) { closing = true; openNotes(false, pageInView() % 2); closing = false; }
+    prefs.set("at." + now.id, pageInView());
+    await settled(); if (book.state !== "open") return false;
+    plain(); rest(); setReady(false); store.flush(); now.off?.();
+    attach(n, prefs.get("at." + id, null) ?? (Number.isInteger(n.mark) ? n.mark : null));
+    desk(); place(); draw(); if (broad()) { lanes(true); paintPages(); }
+    tabsBack(id); return true;
+  } finally { swapping = false; }
 }
 function arrive(rows, sure, saved, slow) {
   whenIdle(() => {

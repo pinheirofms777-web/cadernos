@@ -1,6 +1,6 @@
 // The book as an object: rendered frames while it lifts off the desk, then a flat CSS book whose cover swings.
 // One pose function, t 0 (shut on the desk) to 1 (open, filling the stage).
-import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap, broad } from "./util.js";
+import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap, broad, ui } from "./util.js";
 
 const FRAMES = 20;
 
@@ -102,7 +102,7 @@ export function columns() {
   return { p, c, pile: p * book.pile, col: c * book.col };
 }
 export function geometry(near = book.zoom) {
-  const lanes = columns(), X = lanes.pile + lanes.col, T = topGap(), w = innerWidth - X, h = (book.frozen || innerHeight) - T, O = book.meta.open, C = book.meta.cover;
+  const lanes = columns(), X = lanes.pile + lanes.col, T = topGap() + (ui.tabs || 0), w = innerWidth - X, h = (book.frozen || innerHeight) - T, O = book.meta.open, C = book.meta.cover;
   const mid = (b) => b.x + b.w / 2;
   let H = Math.min(h * 1.05, (w * 0.94) / 0.74 / 1.5), W = 1.5 * H, oL = (w - W) / 2, oT = (h - H) / 2;
   const poke = book.tabs ? 0.05 : 0, bw = O.book.w + poke;      // what the tabs add to the book's width
