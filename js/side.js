@@ -41,7 +41,17 @@ function thumb(r) {
   const pg = make("div", "page " + (i % 2 ? "right" : "left")), doc = make("div", "doc"); doc.append(clean(p?.html)); pg.append(doc);
   if (p?.pics?.length) { const b = make("div", "pics"); b.append(...p.pics.map(picEl)); pg.append(b); }
   if (k) { const c = make("canvas", "ink"); pg.append(c); drawInk(c, k.k, 220); }
+  for (const im of pg.querySelectorAll(".pic img")) small(im);
   t.replaceChildren(pg);
+}
+const minis = new Map();                                      // a picture's address -> a small copy: a column of whole photographs would fill the memory
+function small(im) {
+  const src = im.getAttribute("src"); if (minis.has(src)) { im.src = minis.get(src); return; }
+  im.decode().then(() => {
+    if (im.naturalWidth < 300) return;
+    const c = document.createElement("canvas"); c.width = 160; c.height = Math.round((160 * im.naturalHeight) / im.naturalWidth); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    minis.set(src, c.toDataURL("image/jpeg", 0.8)); im.src = minis.get(src);
+  }).catch(() => {});
 }
 const lineOf = (p, i) => {
   const box = document.createElement("template"); box.innerHTML = (p?.html || "").replace(/<(div|p|li|br)\b/gi, "\n<$1");

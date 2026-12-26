@@ -5,7 +5,7 @@ import { book, draw, geometry } from "./book.js";
 import { pages, sharpen, spreadCount } from "./pages.js";
 import { whenIdle, turning } from "./turn.js";
 
-export const MAX = 3;
+export const MAX = 5;
 const flat = $("flat"), chip = $("zchip"), NEAR = 1.05;
 let api = { kept: () => false, changed() {} };
 let g0 = null, aim = null, run = 0;                           // g0: the layout under the stretched picture; aim: where it is being taken

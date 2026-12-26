@@ -93,7 +93,7 @@ function inkF(d,p,t){d.raw=p;const mc=ISM[IK.sm]||0;if(!mc)return p;const f=d.f;
   const al=c=>{const tau=1/(2*Math.PI*c);return 1/(1+tau/dt)},ad=al(1),vx=(p[0]-f.x)/dt,vy=(p[1]-f.y)/dt;f.dx+=ad*(vx-f.dx);f.dy+=ad*(vy-f.dy);const sp=Math.hypot(f.dx,f.dy),a=al(mc+.03*sp);f.x+=a*(p[0]-f.x);f.y+=a*(p[1]-f.y);return[f.x,f.y,p[2]]}
 /* visor (v70): um único canvas do tamanho da tela desenha as páginas visíveis na resolução do aparelho, em qualquer zoom.
    Câmera: IV.s = pixels por unidade, IV.x/IV.y = canto superior esquerdo em unidades do documento (páginas empilhadas com IGAP entre elas). */
-const IGAP=40,IZMIN=.5,IZMAX=4;
+const IGAP=40,IZMIN=.5,IZMAX=5;
 const IV={z:(()=>{try{const v=+localStorage.getItem('cad.inkpz');return v>=IZMIN&&v<=IZMAX?v:1}catch(e){return 1}})(),s:1,x:0,y:0,w:0,h:0,id:''};
 const IVP=new Map();let IVG=null,IVI=0,IVR=0;
 function ivFit(){return Math.max(.05,(IV.w-24)/IW)}
@@ -323,6 +323,14 @@ export function drawInk(c, k, w = 1100) {
   const g = c.getContext("2d"), all = k.map(inkDec).filter(Boolean); g.setTransform(w / IW, 0, 0, w / IW, 0, 0);
   inkHL(g, all.filter((x) => x.t === "h"), [0, 0, c.width, c.height]);
   for (const x of all) if (x.t !== "h") inkStroke(g, x, 1);
+}
+
+// Only the part from (x, y), w by h in the page's own units, at s dots to the unit: the screen's own sharpness, however close the page is.
+export function drawInkPart(c, k, x, y, w, h, s) {
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const g = c.getContext("2d"), all = k.map(inkDec).filter(Boolean).filter((q) => { const b = inkBBox(q); return b[2] > x && b[0] < x + w && b[3] > y && b[1] < y + h; });
+  g.setTransform(s, 0, 0, s, -x * s, -y * s); inkHL(g, all.filter((q) => q.t === "h"), [0, 0, c.width, c.height]);
+  for (const q of all) if (q.t !== "h") inkStroke(g, q, 1);
 }
 
 // ---------------------------------------------------------------- the page brought close, to write on

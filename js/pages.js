@@ -5,7 +5,7 @@
 import { $, make } from "./util.js";
 import { book } from "./book.js";
 import { srcOf } from "./store.js";
-import { drawInk } from "./ink.js";
+import { drawInk, drawInkPart } from "./ink.js";
 
 const BLANK = 40;
 const TAPE = ["#d9bd85", "#8fbcae", "#d8a79a", "#a9b8d6"];
@@ -72,12 +72,12 @@ function fill(el, p) {
   if (!was || was.pics !== p?.pics) el.querySelector(".pics").replaceChildren(...(p?.pics || []).map(picEl));
   written(el); mark(el, p);
 }
-let wet = 0, inkW = 1100;
-export function sharpen(k) { const w = k > 1.4 ? 2200 : 1100; if (w !== inkW) { inkW = w; if (!wet) wet = setTimeout(dry, 0); } }      // brought close, the ink on the open pages is drawn finer
+let wet = 0, inkW = 1100, close = false;
+export function sharpen(k) { close = k > 1.4; inkW = close ? 2200 : 1100; if (!wet) wet = setTimeout(dry, 0); }      // brought close, the ink on the open pages is drawn finer
 function written(el) {                                // the handwriting: one picture over the page, drawn when there is a moment
   const r = inkAt(+el.dataset.i); let c = el.querySelector(".ink");
   el._ink = r;
-  if (!r) return c?.remove();
+  if (!r) { el.querySelector(".lens")?.remove(); return c?.remove(); }
   if (!c) { c = make("canvas", "ink"); c.setAttribute("role", "img"); c.setAttribute("aria-label", "escrita à mão"); el.append(c); }
   c._k = r.k; if (!wet) wet = setTimeout(dry, 0);
 }
@@ -86,6 +86,21 @@ function dry() {
   for (const c of [...built.values()].map((e) => e.querySelector(".ink")).filter((c) => c && (c._k !== c._done || c._w !== fine(c))).sort((a, b) => near(a) - near(b))) {
     if (performance.now() - t0 > 30) { wet = setTimeout(dry, 30); return; }
     drawInk(c, c._k, (c._w = fine(c))); c._done = c._k;
+  }
+  lens();
+}
+// Up close, what is on the screen of each open page is drawn once more, dot for dot, and the picture of the whole page makes way for it.
+function lens() {
+  for (const el of built.values()) {
+    const c = el.querySelector(".ink"); let l = el.querySelector(".lens");
+    const r = close && c && !el.closest("#pre") ? el.getBoundingClientRect() : null, m = 60;
+    const x0 = r ? Math.max(0, (-m - r.left) / r.width) : 0, y0 = r ? Math.max(0, (-m - r.top) / r.height) : 0, x1 = r ? Math.min(1, (innerWidth + m - r.left) / r.width) : 0, y1 = r ? Math.min(1, (innerHeight + m - r.top) / r.height) : 0;
+    if (!r || x1 <= x0 || y1 <= y0) { l?.remove(); if (c) c.style.clipPath = ""; continue; }
+    if (!l) { l = make("canvas", "lens"); l.setAttribute("aria-hidden", "true"); el.append(l); }
+    const w = x1 - x0, h = y1 - y0, dots = Math.min(3, devicePixelRatio || 1) * r.width / 1000, s = dots * Math.min(1, Math.sqrt(12e6 / (w * 1000 * dots * h * 1545 * dots))), p = (v) => (v * 100).toFixed(4) + "%";
+    drawInkPart(l, c._k, x0 * 1000, y0 * 1545, w * 1000, h * 1545, s);
+    l.style.left = p(x0); l.style.top = p(y0); l.style.width = p(w); l.style.height = p(h);
+    c.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${p(x0)} ${p(y0)}, ${p(x0)} ${p(y1)}, ${p(x1)} ${p(y1)}, ${p(x1)} ${p(y0)}, ${p(x0)} ${p(y0)})`;
   }
 }
 export function mark(el, p) {                         // the date in the corner, the hint on a new notebook
@@ -130,7 +145,7 @@ export function tidy() {
     for (const side of [0, 1]) { keep.add(s + ":" + side); pageEl(s, side); }
   }
   for (const [key, el] of built) if (!keep.has(key)) { el.remove(); built.delete(key); }
-  if (inkW > 1100 && !wet) wet = setTimeout(dry, 0);
+  if (close && !wet) wet = setTimeout(dry, 0);
   ribbon(); dispatchEvent(new Event("cad-spread"));
 }
 export function show(spread = pages.spread) {

@@ -109,16 +109,16 @@ export async function destroyNotebook(n) {                  // for good: the pag
 
 // ---------------------------------------------------------------- pictures
 export const srcOf = (src) => (/^data:image\//.test(src) ? src : urlOf(String(src)));
-export async function keepPicture(file) {                   // at most 1800 px on the long side
+export async function keepPicture(file) {                   // at most 3200 px on the long side, enough for the page at 500%
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const k = Math.min(1, (local ? 900 : 1800) / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+  const k = Math.min(1, (local ? 900 : 3200) / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
   let blob = file;
-  if (local || k < 1 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 1500000) {
+  if (local || k < 1 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 6000000) {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const g = c.getContext("2d");
     if (file.type !== "image/png") { g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); }
     g.drawImage(bmp, 0, 0, w, h);
-    blob = await new Promise((r) => c.toBlob(r, file.type === "image/png" && !local ? "image/png" : "image/jpeg", 0.86));
+    blob = await new Promise((r) => c.toBlob(r, file.type === "image/png" && !local ? "image/png" : "image/jpeg", local ? 0.86 : 0.92));
   }
   bmp.close?.();
   if (!blob) throw new Error("não consegui ler essa imagem");

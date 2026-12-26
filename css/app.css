@@ -117,11 +117,11 @@ body.is-open #flat > #tailHit { pointer-events: auto; }
 
 
 /* ================================================================ writing on the page */
-[data-rule="lines"] .page::before { background-image: linear-gradient(to bottom, transparent calc(100% - 1px), rgba(96, 82, 66, .34) calc(100% - 1px));
+[data-rule="lines"] .page::before { background-image: linear-gradient(to bottom, transparent calc(100% - var(--hair, 1px)), rgba(96, 82, 66, .34) calc(100% - var(--hair, 1px)));
   background-size: 100% calc(var(--u) * 2.3); background-position: 0 calc(var(--u) * .28); }
 [data-rule="grid"] .page::before { background-image:
-  linear-gradient(to bottom, transparent calc(100% - 1px), rgba(96, 82, 66, .24) calc(100% - 1px)),
-  linear-gradient(to right, transparent calc(100% - 1px), rgba(96, 82, 66, .24) calc(100% - 1px));
+  linear-gradient(to bottom, transparent calc(100% - var(--hair, 1px)), rgba(96, 82, 66, .24) calc(100% - var(--hair, 1px))),
+  linear-gradient(to right, transparent calc(100% - var(--hair, 1px)), rgba(96, 82, 66, .24) calc(100% - var(--hair, 1px)));
   background-size: calc(var(--u) * 2.3) calc(var(--u) * 2.3); background-position: 0 calc(var(--u) * .28); }
 [data-rule="plain"] .page::before { background-image: none; }
 
@@ -464,6 +464,7 @@ body.pile.carrying #foot { z-index: 10; }
 body.bar-side #notes .nline.low, body.broad #notes .nline.low { flex-wrap: wrap; justify-content: flex-start; }
 
 /* ================================================================ writing by hand */
+.page .lens { position: absolute; pointer-events: none; }
 .page .ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 body:not(.can-ink) #tool-ink { display: none; }
 #ink { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--night); color: #f3ecd9; font: 14px/1.3 "Inter", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
@@ -558,3 +559,5 @@ body.broad #abas { left: var(--x); }
 .aba button:focus-visible { outline: 2px solid #f0e1b4; outline-offset: -2px; }
 @media (hover: hover) { .aba:hover { color: #fff; } }
 @media (max-width: 699px) { #abas { padding: 0 3px; font-size: 14px; } .aba .go { padding: 0 2px 0 6px; } .aba:not(.on) .x { display: none; } .aba.on { flex-shrink: .35; } .aba .x { width: 30px; } }
+#flat { --hair: max(1px, calc(var(--u) * .065)); } .thumb { --hair: 1px; }
+body.near #front, body.near #back { filter: none; }      /* no picture of the whole enlarged leaf is kept for a shade that is not there */
