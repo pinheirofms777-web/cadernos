@@ -4,7 +4,7 @@ import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geome
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
-import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, putInk, lookAt, makeRoom, buttons, FONTS, family } from "./edit.js";
+import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
@@ -235,7 +235,7 @@ addEventListener("resize", () => {
   if (book.state === "shut") { if (!inAir) desk(); } else if (book.state === "open") { desk(); place(); draw(); }
 });
 // The caret must never scroll the desk or a page out of place: only these three lists scroll.
-document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "notes", "pagelist"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
+document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "faces", "notes", "pagelist"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- a phone shows one page at a time
@@ -462,6 +462,13 @@ function settings(id) {
   inp.id = "nbName"; lab.htmlFor = "nbName"; inp.maxLength = 28; inp.value = n.name; inp.placeholder = "ideias, objetivos, 2027…"; inp.autocomplete = "off"; inp.spellcheck = false;
   inp.oninput = () => { n.name = inp.value.trim(); touch(); };
   row.append(lab, inp);
+  const letterRow = () => {                                 // the letter in use; a tap opens all of them right below it
+    const r = make("div", "row faced"), v = make("div", "vals"), b = make("button", "opt on", ""), all = letters((f) => { n.font = f; touch(); say1(); open(false); }, () => n.font);
+    const say1 = () => { b.textContent = nick(n.font); b.style.fontFamily = family(n.font); b.setAttribute("aria-label", "Letra " + n.font + ". Trocar"); };
+    const open = (y) => { all.hidden = !y; b.setAttribute("aria-expanded", y); if (y) all.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+    b.type = "button"; b.id = "nbFont"; b.onclick = () => open(all.hidden); say1(); open(false);
+    v.append(b, all); r.append(make("span", "", "letra"), v); return r;
+  };
   const go = make("div", "go"), main = make("button", "main", isNew ? "criar caderno" : "pronto"), back = make("button", "quiet", "cancelar");
   main.type = back.type = "button";
   const finish = async () => {
@@ -481,8 +488,7 @@ function settings(id) {
   slip.append(make("h2", "", isNew ? "Um caderno novo" : "Este caderno"), row,
     choices("capa", Object.entries(COVERS).map(([k, v]) => [k, v[1]]), () => cover(n.cover), (v) => { n.cover = v; touch(); fetchArt(v).catch(() => {}); }, (b, v, t) => { b.style.setProperty("--c", COVERS[v][0]); b.title = "capa " + t; b.setAttribute("aria-label", "Capa " + t); }),
     choices("folha", Object.entries(RULES), () => n.rule, (v) => { n.rule = v; dirty = true; }),
-    choices("letra", FONTS.map((f) => [f, f]), () => n.font, (v) => { n.font = v; touch(); }));
-  for (const b of slip.querySelectorAll(".row:last-child .opt")) b.style.fontFamily = family(b.dataset.v);
+    letterRow());
   slip.append(go);
   if (!isNew && alive().length > 1) {                       // the same as holding and carrying it, for the keyboard and for who prefers a button
     const r = make("div", "row"), s = make("span", "spot"), a = make("button", "quiet", piled() ? "subir" : "antes"), b = make("button", "quiet", piled() ? "descer" : "depois");

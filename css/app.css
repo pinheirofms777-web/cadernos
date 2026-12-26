@@ -144,6 +144,7 @@ body.is-open #back { pointer-events: auto; }
 .doc p, .doc div { margin: 0; }
 .doc ul, .doc ol { margin: 0; padding-left: 1.4em; }
 .doc li::marker { color: var(--red); }
+.doc font[face]:not([size]) { line-height: 0; }             /* another letter in the line never makes the line taller: all stay on the dots */
 .doc font[size="1"], .doc font[size="2"] { font-size: calc(var(--u) * 1.35); }
 .doc font[size="3"] { font-size: calc(var(--u) * 1.7); line-height: calc(var(--u) * 2.3); }
 .doc font[size="5"] { font-size: calc(var(--u) * 2.2); }
@@ -291,6 +292,32 @@ body.bar-side #fmt button { height: 36px; min-width: 36px; padding: 0 7px; }
   #sheetIn { flex-direction: column; gap: 0; padding-top: 4px; }
   #sheetIn .show { width: min(210px, 30vh); margin-bottom: -10px; }
   .slip { flex: none; width: 100%; padding: 18px 20px 12px; rotate: none; }
+}
+
+/* ================================================================ the list of letters */
+#fmt .face { min-width: 96px; text-align: left; text-decoration: underline; text-decoration-color: rgba(156, 47, 40, .6); text-underline-offset: .22em; }
+#fmt .face::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 4px 3px 9px; border: solid #9c2f28; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+body.bar-side #fmt .face { width: 100%; height: 42px; font-size: 21px; }
+#faces { position: fixed; z-index: 14; background: #f7f0dd; color: #1d2440; box-shadow: 0 8px 30px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .06); box-sizing: border-box; padding: 6px 14px 14px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y;
+  --y: calc(var(--top) + var(--ab) + 98px); left: 0; right: 0; top: var(--y); max-height: max(150px, calc(var(--floor, 100vh) - var(--y) - 8px)); border-top: 1px dashed rgba(29, 36, 64, .25); }
+#faces[hidden], .letters[hidden] { display: none; }
+#faces .back { display: none; }
+body.bar-side #faces { left: 80px; right: auto; top: 50%; translate: 0 -50%; width: 236px; max-height: 94vh; border: 0; border-radius: 3px; rotate: -.4deg; padding: 10px 14px 12px; }
+body.bar-side #faces .back { display: block; position: sticky; top: -10px; z-index: 1; width: calc(100% + 28px); margin: -10px -14px 4px; padding: 0 14px; height: 42px; text-align: left; background: #f7f0dd; border: 0; color: #9c2f28; font: 17px/1 var(--hand); text-decoration: underline; text-underline-offset: .22em; cursor: pointer; }
+body.broad #faces { left: var(--x); }
+.lets { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding: 4px 0; }
+.lets + .lets { border-top: 1px dashed rgba(29, 36, 64, .25); }
+.lets > span { grid-column: 1 / -1; color: #9c2f28; font: 15px/1.5 var(--hand); }
+#faces .let, .slip .let { min-width: 0; height: 40px; min-height: 0; padding: 0 6px; border: 0; background: none; color: inherit; font-size: 19px; line-height: 40px; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; border-radius: 6px; }
+#faces .let.on, .slip .let.on { background: rgba(156, 47, 40, .15); }
+body.bar-side #faces .lets { grid-template-columns: 1fr; }
+#faces button:focus-visible, .let:focus-visible { outline: 2px solid #9c2f28; outline-offset: -2px; }
+.slip .faced .vals { display: block; flex: 1; } .slip #nbFont { font-size: 21px; } .slip .letters { margin: 4px 0 0 -6px; }
+@media (min-width: 560px) { body:not(.bar-side) #faces .lets { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 800px) {                                /* wide enough for the families side by side: the page stays in sight */
+  body:not(.bar-side) #faces .letters { display: grid; grid-template-columns: 2fr 1fr 1fr 2fr 1fr; gap: 0 6px; }
+  body:not(.bar-side) #faces .lets { grid-template-columns: 1fr; align-content: start; border: 0; gap: 0 4px; } body:not(.bar-side) #faces .lets:nth-child(3n + 1) { grid-template-columns: 1fr 1fr; }
+  body:not(.bar-side) #faces .lets > span { padding-left: 6px; } body:not(.bar-side) #faces .let { font-size: 18px; }
 }
 
 /* ================================================================ look closer, the falling print, a word at the bottom */

@@ -11,7 +11,27 @@ let api = null, range = null, lastAt = 0, sel = null;       // range: where the 
 const docOf = (i) => elAt(i).querySelector(".doc");
 const iOf = (e) => +e.closest(".page").dataset.i;
 export const activeDoc = () => document.activeElement?.closest?.(".doc") || null;
-export const FONTS = ["Mansalva", "Caveat", "Kalam", "Patrick Hand", "Shadows Into Light", "Special Elite", "EB Garamond", "Inter"];
+export const LETTERS = [                                  // in the families they are offered in; the first of all is the usual one
+  ["mão solta", ["Mansalva", "Caveat", "Kalam", "Shadows Into Light", "Nothing You Could Do", "Reenie Beanie", "Gochi Hand", "Indie Flower"]],
+  ["cursiva", ["Dancing Script", "Homemade Apple", "La Belle Aurore", "Cedarville Cursive"]],
+  ["mão limpa", ["Patrick Hand", "Architects Daughter", "Handlee", "Coming Soon"]],
+  ["leitura", ["Inter", "Nunito", "Lora", "EB Garamond", "Courier Prime", "Special Elite"]],
+  ["títulos", ["Permanent Marker", "Playfair Display"]],
+];
+export const FONTS = LETTERS.flatMap(([, f]) => f);
+export const nick = (f) => ({ "Special Elite": "Máquina", "Inter": "Reta", "EB Garamond": "Garamond", "La Belle Aurore": "Aurore", "Permanent Marker": "Marker", "Patrick Hand": "Patrick" }[f] || f.split(" ")[0]);   // short, so it fits anywhere
+// The list of letters, each written in itself. pick is told the one touched; on() says which is in use.
+export function letters(pick, on) {
+  const all = make("div", "letters");
+  for (const [name, fs] of LETTERS) {
+    const g = make("div", "lets"); g.setAttribute("role", "group"); g.setAttribute("aria-label", name); g.append(make("span", "", name));
+    for (const f of fs) { const b = make("button", "let", nick(f)); b.type = "button"; b.dataset.font = f; b.title = f; b.setAttribute("aria-label", "Letra " + f); b.style.fontFamily = family(f); b.onclick = () => { pick(f); mark(); }; g.append(b); }
+    all.append(g);
+  }
+  const mark = () => { for (const b of all.querySelectorAll(".let")) { const y = b.dataset.font === on(); b.classList.toggle("on", y); b.setAttribute("aria-pressed", y); } };
+  all.mark = mark; mark();
+  return all;
+}
 export const family = (f) => `"${FONTS.includes(f) ? f : "Mansalva"}", "Mansalva", "Noteworthy", "Bradley Hand", cursive`;
 
 // ---------------------------------------------------------------- changing a page, with undo
@@ -316,21 +336,38 @@ function buildFormat() {
     const b = tool(t, "Letra " + n, () => exec("fontSize", v)); b.dataset.size = v; return b; });
   const style = [["bold", "N", "Negrito", "font-weight:700"], ["italic", "I", "Itálico", "font-style:italic"], ["underline", "S", "Sublinhado", "text-decoration:underline"], ["strikeThrough", "T", "Tachado", "text-decoration:line-through"]].map(([c, t, n, css]) => {
     const b = tool(t, n, () => exec(c)); b.style.cssText = css; b.dataset.cmd = c; return b; });
-  const fonts = FONTS.map((f) => { const b = tool({ "EB Garamond": "Garamond", "Special Elite": "Máquina", "Inter": "Reta" }[f] || f.split(" ")[0], "Letra " + f, () => exec("fontName", f)); b.style.fontFamily = family(f); b.dataset.font = f; return b; });
+  const now = tool("", "Trocar a letra", () => openFaces(faces.hidden), "face"); now.id = "face"; now.setAttribute("aria-expanded", "false");
+  const list1 = letters((f) => { exec("fontName", f); if (!sideBar()) openFaces(false); }, () => faceNow);
+  const back = tool("voltar", "Fechar a lista de letras", () => openFaces(false), "back");
+  faces.replaceChildren(back, list1);
   const ink = INK.map(([c, n]) => { const b = tool("", "Tinta: " + n, () => exec("foreColor", c), "dot"); b.style.setProperty("--c", c); return b; });
   const hl = HL.map(([c, n]) => { const b = tool("", n[0].toUpperCase() + n.slice(1), () => exec("hiliteColor", c, true), "dot hl" + (c === "transparent" ? " none" : "")); b.style.setProperty("--c", c); return b; });
   const list = [tool("☐ tarefa", "Caixa de tarefa", () => { const d = needCaret(); remember("look"); document.execCommand("insertText", false, "☐ "); typed(d); }),
     tool("• lista", "Lista", () => exec("insertUnorderedList")), tool("centro", "Centralizar", () => exec("justifyCenter", null, true)), tool("esquerda", "Alinhar à esquerda", () => exec("justifyLeft", null, true))];
-  fmt.replaceChildren(group("tamanho", size), group("estilo", style), group("letra", fonts), group("tinta", ink), group("marca-texto", hl), group("linha", list));
-  for (const box of [fmt, bar]) for (const ev of ["mousedown", "touchend"]) box.addEventListener(ev, (e) => { if (ev === "mousedown") e.preventDefault(); }, { passive: ev !== "mousedown" });   // the caret stays where it is
+  fmt.replaceChildren(group("tamanho", size), group("estilo", style), group("letra", [now]), group("tinta", ink), group("marca-texto", hl), group("linha", list));
+  for (const box of [fmt, bar, faces]) for (const ev of ["mousedown", "touchend"]) box.addEventListener(ev, (e) => { if (ev === "mousedown") e.preventDefault(); }, { passive: ev !== "mousedown" });   // the caret stays where it is
 }
+let faceNow = "Mansalva";
+const faces = $("faces"), sideBar = () => document.body.classList.contains("bar-side");
+function openFaces(v) {                                     // the list of letters: under the strip, or in the place of the slip beside the book
+  if (faces.hidden === !v) return;
+  faces.hidden = !v; $("face").setAttribute("aria-expanded", v); $("face").classList.toggle("on", v);
+  if (v) { lit(); fitFaces(); faces.querySelector(".on")?.scrollIntoView({ block: "nearest" }); }
+}
+function fitFaces() { const v = visualViewport; faces.style.setProperty("--floor", Math.round(v ? v.offsetTop + v.height : innerHeight) + "px"); }   // never under the keyboard
+visualViewport?.addEventListener("resize", () => { if (!faces.hidden) fitFaces(); });
+addEventListener("pointerdown", (e) => { if (!faces.hidden && !e.target.closest?.("#faces, #face")) openFaces(false); }, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !faces.hidden) { e.stopImmediatePropagation(); e.preventDefault(); openFaces(false); } }, true);
 function lit() {
   if (fmt.hidden) return;
   for (const b of fmt.querySelectorAll("[data-cmd]")) b.classList.toggle("on", document.queryCommandState(b.dataset.cmd));
   const n = getSelection().focusNode, e = n && (n.nodeType === 1 ? n : n.parentElement);
   const size = e?.closest?.(".doc font[size]")?.getAttribute("size") || "3", face = e?.closest?.(".doc font[face]")?.getAttribute("face") || pages.nb?.font || "Mansalva";
   for (const b of fmt.querySelectorAll("[data-size]")) b.classList.toggle("on", b.dataset.size === size);
-  for (const b of fmt.querySelectorAll("[data-font]")) b.classList.toggle("on", b.dataset.font === face.replace(/"/g, ""));
+  const said = (document.queryCommandValue("fontName") || "").split(",")[0].replace(/["']/g, "").trim();      // also the one just picked, before the first word in it
+  faceNow = [said, face.replace(/"/g, "")].find((f) => FONTS.includes(f)) || "Mansalva";
+  const b = $("face"); if (b.dataset.font !== faceNow) { b.dataset.font = faceNow; b.textContent = nick(faceNow); b.style.fontFamily = family(faceNow); b.setAttribute("aria-label", "Letra " + faceNow + ". Trocar"); }
+  faces.querySelector(".letters").mark();
 }
 
 // ---------------------------------------------------------------- the tools beside the book
@@ -352,7 +389,7 @@ export function buttons() {
   const k = $("tool-mark"), here = markSpread() === pages.spread;
   if (k) { k.classList.toggle("on", here); k.lastChild.textContent = here ? "marcada" : "marcar"; k.title = here ? "Tirar a fita desta página" : "Marcar esta página com a fita"; k.setAttribute("aria-label", k.title); }
   const u = $("tool-undo"), r = $("tool-redo"); if (u) { u.disabled = !undo.length; r.disabled = !redo.length; } }
-export function toggleFormat(v = fmt.hidden) { fmt.hidden = !v; $("tool-text").classList.toggle("on", v); lit(); keepClear();
+export function toggleFormat(v = fmt.hidden) { if (!v) openFaces(false); fmt.hidden = !v; $("tool-text").classList.toggle("on", v); lit(); keepClear();
   if (v) api.lettering();
   makeRoom(v);
 }
