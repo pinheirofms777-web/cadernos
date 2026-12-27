@@ -80,7 +80,7 @@ export const canSplit = () => innerWidth >= 820 && innerWidth > innerHeight;
 export async function open(rec) {
   if (R?.id === rec.id) { R.rec = rec; show(); return; }
   close();
-  const me = (R = { id: rec.id, rec, doc: null, n: rec.n || 1, ratio: [], tops: [], w0: 0, k: 1, cards: new Map(), job: null, texts: [], items: new Map(), marks: [], hits: null, labels: null, at: 0 });
+  const me = (R = { id: rec.id, rec, doc: null, n: rec.n || 1, ratio: [], tops: [], w0: 0, k: 1, cards: new Map(), job: null, texts: [], items: new Map(), marks: [], tapes: [], hits: null, labels: null, at: 0 });
   inner.replaceChildren(); show(); say("Abrindo o livro…"); label();
   try {
     const file = await get("file", rec.id);
@@ -93,6 +93,7 @@ export async function open(rec) {
     me.labels = await me.doc.getPageLabels().catch(() => null); if (me.labels?.every((x, i) => x === String(i + 1))) me.labels = null;
     if (R !== me) return;
     say(""); me.off = store.watchMarks(rec.id, (rows) => { if (R !== me) return; me.marks = rows.filter((m) => Array.isArray(m.r) && Number.isInteger(m.p)); for (const [i, c] of me.cards) paintMarks(i, c); if (panel.dataset.m === "marks") marksList(); });
+    me.off2 = store.watchTapes(rec.id, (rows) => { if (R !== me) return; me.tapes = rows.filter((f) => Number.isInteger(f.p)); ribbons(); });
     const far = await store.readPlace(rec.id), near = prefs.get("lido." + rec.id, null), at = far && (!near || (far.u || 0) > (near.u || 0)) ? far : near;
     me.ready = true; lay(); go(clamp(at?.p || 0, 0, me.n - 1), at?.y || 0);
   } catch (e) { console.warn(e); if (R === me) say(why(e)); }
@@ -104,7 +105,7 @@ function say(t) { note.replaceChildren(...(t ? [make("p", "", t)] : [])); note.h
 export function show() { root.hidden = false; if (R?.ready) requestAnimationFrame(() => { lay(); update(); }); }
 export function hide() { if (root.hidden) return; keepPlace(true); endCrop(); pickMark(null); open2(""); root.hidden = true; }
 export function close() {
-  if (!R) return; const r = R; keepPlace(true); hide(); R = null; r.off?.(); r.job?.task?.cancel(); clearTimeout(r.lt); clearTimeout(r.pt);
+  if (!R) return; const r = R; keepPlace(true); hide(); R = null; r.off?.(); r.off2?.(); r.job?.task?.cancel(); clearTimeout(r.lt); clearTimeout(r.pt);
   for (const c of r.cards.values()) wipe(c); inner.replaceChildren(); say(""); r.doc?.destroy().catch(() => {});
 }
 function keepPlace(now) {                                    // here at once; to the other devices only when the reading stops
@@ -132,16 +133,16 @@ function size() {
 }
 function spot(i, c) { const w = R.w0 * R.k; c.el.style.cssText = `left:${SIDE * R.k}px;top:${R.tops[i] * R.k}px;width:${w}px;height:${w * ratio(i)}px`; if (c.pw) c.el.style.setProperty("--scale-factor", w / c.pw); }
 function pageAtY(y) { let a = 0, b = R.n - 1; while (a < b) { const m = (a + b + 1) >> 1; if (R.tops[m] <= y) a = m; else b = m - 1; } return a; }
-export function go(i, y = 0) { if (!R?.ready) return; R.at = clamp(i, 0, R.n - 1); label(); view.scrollTop = (R.tops[R.at] + (y ? y * R.w0 * ratio(R.at) : -GAP / 2)) * R.k; update(); }
+export function go(i, y = 0) { if (!R?.ready) return; R.at = clamp(i, 0, R.n - 1); label(); homeWord(); view.scrollTop = (R.tops[R.at] + (y ? y * R.w0 * ratio(R.at) : -GAP / 2)) * R.k; update(); }
 
 let frame = 0;
 function update() {
   if (!R?.ready || root.hidden || !view.clientHeight) return;
   const y0 = view.scrollTop / R.k, y1 = y0 + view.clientHeight / R.k, a = pageAtY(y0), b = pageAtY(y1), mid = pageAtY(y0 + (y1 - y0) * 0.4);
-  if (mid !== R.at || !R.told) { R.at = mid; R.told = true; label(); }
+  if (mid !== R.at || !R.told) { R.at = mid; R.told = true; label(); homeWord(); }
   for (const [i, c] of R.cards) if (i < a - 1 || i > b + 1) { wipe(c); c.el.remove(); R.cards.delete(i); }
   for (let i = Math.max(0, a - 1); i <= Math.min(R.n - 1, b + 1); i++) if (!R.cards.has(i)) {
-    const el = make("div", "rpg"), c = { el, cv: null, lens: null, marks: make("div", "rmarks"), hits: make("div", "rhits"), k: 0 }; el.dataset.i = i; el.append(c.marks, c.hits);
+    const el = make("div", "rpg"), c = { el, cv: null, lens: null, marks: make("div", "rmarks"), hits: make("div", "rhits"), k: 0 }; el.dataset.i = i; el.classList.toggle("taped", !!tapeAt(i)); el.append(c.marks, c.hits);
     R.cards.set(i, c); spot(i, c); inner.append(el); paintMarks(i, c);
   }
   R.span = [a, b]; next(); clearTimeout(R.lt); R.lt = setTimeout(sharpen, 200); clearTimeout(R.pt); R.pt = setTimeout(() => keepPlace(false), 500);
@@ -208,6 +209,31 @@ function commit() {
   label(); update();
 }
 export function zoom(k) { if (!R?.ready) return; const mx = view.clientWidth / 2, my = view.clientHeight / 2; begin(mx, my); live(k, mx, my); commit(); }
+
+// ---------------------------------------------------------------- ribbons: pages to come back to
+const tapeAt = (i) => R?.tapes.find((f) => f.p === i);
+function lightTape() { const b = $("rd-tape"), on = !!tapeAt(R.at); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.lastChild.textContent = on ? "marcada" : "marcar"; b.title = on ? "Tirar a fita desta página" : "Marcar esta página com uma fita"; b.setAttribute("aria-label", b.title); }
+function ribbons() { for (const [i, c] of R.cards) c.el.classList.toggle("taped", !!tapeAt(i)); lightTape(); if (panel.dataset.m === "toc" && !list.contains(document.activeElement?.closest?.("input"))) toc(); }
+function tape(i = R.at) {
+  const f = tapeAt(i);
+  if (f) { R.tapes = R.tapes.filter((x) => x !== f); store.dropTape(f); api.say(`Fita tirada da página ${pageName(i)}.`, 5000, "desfazer", () => { if (R?.id !== f.b || tapeAt(i)) return; R.tapes.push(f); store.saveTape(f); ribbons(); }); }
+  else { const n = { b: R.id, p: i, t: "" }; R.tapes.push(n); store.saveTape(n); api.say(`Página ${pageName(i)} marcada. Ela fica no topo do sumário.`, 3000); }
+  ribbons();
+}
+function tapeRows() {
+  const fs = [...R.tapes].sort((a, b) => a.p - b.p); if (!fs.length) return [make("p", "", "Nenhuma página marcada. Toque em “marcar” para guardar a página em que você está.")];
+  return fs.map((f) => {
+    const r = make("div", "rtape" + (f.p === R.at ? " here" : "")), go1 = btn("", () => jump(f.p, 0)), name = btn("nome", () => {
+      const i = make("input"); i.value = f.t || ""; i.maxLength = 60; i.placeholder = "nome desta página"; i.setAttribute("aria-label", "Nome da página " + pageName(f.p)); let done = false;
+      const keep = (v) => { if (done) return; done = true; if (v !== null && v !== (f.t || "")) { f.t = v; store.saveTape(f); } i.remove(); if (panel.dataset.m === "toc") toc(); };
+      i.onkeydown = (e) => { if (e.key === "Enter") keep(i.value.trim()); }; i.onblur = () => keep(i.value.trim()); r.replaceChildren(i); i.focus();
+    }, "quiet", "Dar um nome à página " + pageName(f.p)), off = btn("×", () => tape(f.p), "quiet x", "Tirar a fita da página " + pageName(f.p));
+    go1.append(make("b", "", f.t || "Página " + pageName(f.p))); if (f.t) go1.append(make("small", "", "p. " + pageName(f.p))); r.append(go1, name, off); return r;
+  });
+}
+// After a leap (contents, search, ribbon, number) one tap goes back to where the reading was.
+function leave() { R.home = { i: R.at, y: clamp((view.scrollTop / R.k - R.tops[R.at]) / (R.w0 * ratio(R.at)), 0, 1) }; }
+function homeWord() { const b = $("rdHome"), h = R?.home; b.hidden = !h || Math.abs(h.i - R.at) < 2; if (h) b.textContent = "voltar à p. " + pageName(h.i); }
 
 // ---------------------------------------------------------------- the marks
 function paintMarks(i, c) {
@@ -299,21 +325,23 @@ async function sendCrop() {
 
 // ---------------------------------------------------------------- the side slip: contents, search, marks
 export function open2(m) {
-  if (!panel) return; if (panel.dataset.m === m) m = ""; panel.dataset.m = m; panel.hidden = !m; for (const [n, id] of [["toc", "rd-toc"], ["find", "rd-find"], ["marks", "rd-marks"]]) $(id)?.classList.toggle("on", n === m);
+  if (!panel) return; if (m) api.say(""); if (panel.dataset.m === m) m = ""; panel.dataset.m = m; panel.hidden = !m; for (const [n, id] of [["toc", "rd-toc"], ["find", "rd-find"], ["marks", "rd-marks"]]) $(id)?.classList.toggle("on", n === m);
   if (m !== "find" && R?.hits) { R.hits = null; R.seek = 0; for (const [i, c] of R.cards) paintHits(i, c); }
-  if (!m || !R?.ready) return; list.replaceChildren(); panel.querySelector("form").hidden = m !== "find"; panel.querySelector("h3").textContent = { toc: "Sumário", find: "Buscar", marks: "Marcas" }[m];
+  if (!m || !R?.ready) return; list.replaceChildren(); panel.querySelector("form").hidden = m !== "find"; panel.querySelector("h3").textContent = { toc: "Sumário", find: "Buscar", marks: "Grifos" }[m];
   if (m === "toc") toc(); else if (m === "marks") marksList(); else { const f = panel.querySelector("input"); f.focus(); f.select(); if (f.value.trim().length > 1) seek(f.value); }
 }
-const jump = (i, y) => { go(i, y); if (view.clientWidth < 640) { const h = R.hits; R.hits = null; open2(""); R.hits = h; } };     // the found words stay lit until the page is touched
+const jump = (i, y) => { if (Math.abs(i - R.at) > 1) leave(); go(i, y); if (view.clientWidth < 640) { const h = R.hits; R.hits = null; open2(""); R.hits = h; } };     // the found words stay lit until the page is touched
 async function toc() {
   const me = R, o = (me.toc ||= await me.doc.getOutline().catch(() => null)) || []; if (R !== me || panel.dataset.m !== "toc") return;
-  if (!o.length) return void list.replaceChildren(make("p", "", "Este PDF não traz sumário. Use a busca, ou toque no número da página para ir direto."));
+  const top = [make("h4", "", "Páginas marcadas"), ...tapeRows(), make("h4", "", "Capítulos")], y0 = list.scrollTop;
+  if (!o.length) return void list.replaceChildren(...top, make("p", "", "Este PDF não traz sumário. Use a busca, ou toque no número da página para ir direto."));
   const rows = (items, d) => items.map((x) => {
     const box = make("div", "rtoc"), line = make("div", "rline"), kids = make("div"), t = btn(String(x.title || "").replace(/\s+/g, " ").trim() || "sem título", () => aimAt(x.dest)); line.style.paddingLeft = d * 14 + "px"; kids.hidden = true;
     const more = x.items?.length ? btn("+", () => { if (!kids.firstChild) kids.append(...rows(x.items, d + 1)); kids.hidden = !kids.hidden; more.textContent = kids.hidden ? "+" : "–"; more.setAttribute("aria-expanded", !kids.hidden); }, "rmore", "Mostrar o que há dentro") : make("span", "rmore"); line.append(more, t); box.append(line, kids);
     if (more.onclick && items.length === 1 && !d) more.onclick(); return box;
   });
-  list.replaceChildren(...rows(o, 0));
+  if (!me.kids) { me.kids = make("div"); me.kids.append(...rows(o, 0)); }
+  list.replaceChildren(...top, me.kids); list.scrollTop = y0;
 }
 async function aimAt(dest) {
   const me = R; try {
@@ -324,7 +352,7 @@ async function aimAt(dest) {
 }
 function marksList() {
   const ms = [...R.marks].sort((a, b) => a.p - b.p || a.r[0][1] - b.r[0][1]);
-  if (!ms.length) return void list.replaceChildren(make("p", "", "Nada marcado ainda. Selecione um trecho do livro e toque numa cor."));
+  if (!ms.length) return void list.replaceChildren(make("p", "", "Nada grifado ainda. Selecione um trecho do livro e toque numa cor."));
   list.replaceChildren(...ms.map((m) => { const b = btn("", () => jump(m.p, Math.max(0, m.r[0][1] - 0.08)), "rhit"); b.style.setProperty("--c", (INKS[m.c] || INKS[0])[0]); b.append(make("span", "", m.t.slice(0, 220)), make("small", "", "p. " + pageName(m.p))); return b; }));
 }
 // The words of a page, as one clean line. at, when given, tells where each letter came from.
@@ -383,13 +411,14 @@ const TOOLS = [
   ["back", "caderno", "Voltar ao caderno", '<path d="M10 5 4 12l6 7M4.5 12H20"/>', () => api.back()],
   ["toc", "sumário", "Sumário do livro", '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', () => open2("toc")],
   ["find", "buscar", "Buscar uma palavra no livro", '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', () => open2("find")],
-  ["marks", "marcas", "Tudo que você marcou neste livro", '<path d="m5 15 9.5-9.5 4 4L9 19H5z"/><path d="M4 21.5h16"/>', () => open2("marks")],
+  ["tape", "marcar", "Marcar esta página com uma fita", '<path d="M7 3.5h10v17l-5-4-5 4z"/>', () => { if (R?.ready) tape(); }],
+  ["marks", "grifos", "Tudo que você grifou neste livro", '<path d="m5 15 9.5-9.5 4 4L9 19H5z"/><path d="M4 21.5h16"/>', () => open2("marks")],
   ["crop", "recorte", "Recortar uma figura ou trecho para o caderno", '<path d="M7 2.5V17h14.5M2.5 7H17v14.5"/>', () => { if (R?.ready) startCrop(); }],
   ["split", "lado a lado", "Livro e caderno lado a lado", '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M12 5v14"/>', () => api.split()],
 ];
 function label(k = R?.k || 1) {
   if (!R) return; const p = $("rdPage"); if (document.activeElement !== p) p.value = !R.ready ? "" : R.labels ? `p. ${pageName(R.at)} (${R.at + 1}/${R.n})` : `${R.at + 1} / ${R.n}`; p.size = Math.max(6, p.value.length);
-  $("rdK").textContent = Math.round(k * 100) + "%"; $("rdK").hidden = Math.abs(k - 1) < 0.005; root.querySelector(".rname").textContent = R.rec.name;
+  lightTape(); $("rdK").textContent = Math.round(k * 100) + "%"; $("rdK").hidden = Math.abs(k - 1) < 0.005; root.querySelector(".rname").textContent = R.rec.name;
 }
 export function lights() {
   const s = $("rd-split"), b = $("rd-back"); if (!s) return; s.hidden = !canSplit(); s.classList.toggle("on", split()); b.lastChild.textContent = split() ? "fechar" : api.has() ? "caderno" : "voltar"; b.title = split() ? "Fechar o livro" : "Voltar ao caderno"; b.setAttribute("aria-label", b.title);
@@ -401,9 +430,9 @@ export function initReader(a) {
   api = a;
   bar = make("div"); bar.id = "rdBar"; bar.append(...TOOLS.map(([id, t, l, d, fn]) => { const b = make("button"); b.type = "button"; b.id = "rd-" + id; b.title = l; b.setAttribute("aria-label", l); b.innerHTML = svg(d); b.append(make("span", "", t)); b.onclick = fn; return b; }));
   view = make("div"); view.id = "rdView"; view.tabIndex = -1; inner = make("div"); inner.id = "rdIn"; view.append(inner);
-  chip = make("div"); chip.id = "rdChip"; const p = make("input"); p.id = "rdPage"; p.inputMode = "numeric"; p.autocomplete = "off"; p.setAttribute("aria-label", "Página. Digite um número para ir até ela"); const z = btn("100%", () => zoom(1), "", "Voltar ao tamanho normal"); z.id = "rdK"; z.hidden = true; chip.append(p, z);
+  chip = make("div"); chip.id = "rdChip"; const p = make("input"); p.id = "rdPage"; p.inputMode = "numeric"; p.autocomplete = "off"; p.setAttribute("aria-label", "Página. Digite um número para ir até ela"); const z = btn("100%", () => zoom(1), "", "Voltar ao tamanho normal"); z.id = "rdK"; z.hidden = true; const back = btn("", () => { const h = R.home; if (!h) return; R.home = null; go(h.i, h.y); homeWord(); }); back.id = "rdHome"; back.hidden = true; chip.append(back, p, z);
   p.onfocus = () => { p.value = ""; p.placeholder = "página"; }; p.onblur = () => label();
-  p.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape") p.blur(); if (e.key !== "Enter") return; const v = p.value.trim().toLowerCase(), i = R.labels ? R.labels.findIndex((x) => x.toLowerCase() === v) : -1, n = i >= 0 ? i : parseInt(v, 10) - 1; p.blur(); if (n >= 0 && n < R.n) go(n); else if (v) api.say(`Esse livro vai até a página ${R.n}.`); };
+  p.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape") p.blur(); if (e.key !== "Enter") return; const v = p.value.trim().toLowerCase(), i = R.labels ? R.labels.findIndex((x) => x.toLowerCase() === v) : -1, n = i >= 0 ? i : parseInt(v, 10) - 1; p.blur(); if (n >= 0 && n < R.n) { if (Math.abs(n - R.at) > 1) leave(); go(n); } else if (v) api.say(`Esse livro vai até a página ${R.n}.`); };
   panel = make("aside"); panel.id = "rdPanel"; panel.hidden = true; list = make("div"); list.id = "rdList"; const h = make("div", "rhead"), f = make("form"), q = make("input"); q.type = "search"; q.placeholder = "palavra ou expressão"; q.autocomplete = "off"; q.autocapitalize = "off"; q.spellcheck = false; q.setAttribute("aria-label", "Buscar no livro"); q.enterKeyHint = "search";
   h.append(make("h3"), btn("fechar", () => open2(""))); f.append(q); panel.append(h, f, list); f.onsubmit = (e) => { e.preventDefault(); clearTimeout(typing); q.blur(); seek(q.value); }; q.oninput = () => { clearTimeout(typing); typing = setTimeout(() => R && seek(q.value), 450); };
   foot = make("div"); foot.id = "rdFoot"; foot.hidden = true; for (const n of ["pointerdown", "mousedown"]) foot.addEventListener(n, (e) => e.preventDefault());

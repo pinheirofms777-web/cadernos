@@ -6,6 +6,7 @@ import { openHere, urlOf } from "./pwa.js";
 //   livros/<id>    { name, n, size, th, created }   a book in PDF: what is said of it; the file itself stays on each device (reader.js)
 //   leitura/<id>   { p, y }   where the reading of it stopped
 //   marcas/<id>    { b, p, r: [[x, y, w, h]], t, c }   a stretch marked in the book b, in parts of page p
+//   fitas/<book>-<page>  { b, p, t }   a page of the book b with a ribbon in it, and the name given to it
 //   mesa/ordem     { ids }   the notebooks in the order they lie; apart from them, so moving one never touches what is written in it
 // Pictures are uploads; a page only holds their ids. An edit is first noted in this browser (the outbox) and
 // leaves it once the database has it, so closing the page mid-word loses nothing.
@@ -119,7 +120,11 @@ export const readPlace = async (id) => { const s = await db.doc("leitura/" + id)
 export const saveMark = (m) => push("marcas/" + m.id, { ...pick(m, MK), u: Date.now() }, 200);
 export const dropMark = (id) => push("marcas/" + id, null, 0);
 export const watchMarks = (b, fn) => db.collection("marcas").where("b", "==", b).onSnapshot((s) => { if (![...pending.keys()].some((p) => p.startsWith("marcas/"))) fn(rows(s)); });
+export const saveTape = (f) => push("fitas/" + f.b + "-" + f.p, { b: f.b, p: f.p, t: f.t || "", u: Date.now() }, 200);
+export const dropTape = (f) => push("fitas/" + f.b + "-" + f.p, null, 0);
+export const watchTapes = (b, fn) => db.collection("fitas").where("b", "==", b).onSnapshot((s) => { if (![...pending.keys()].some((p) => p.startsWith("fitas/"))) fn(rows(s)); });
 export async function destroyBook(id) {
+  for (const f of rows(await db.collection("fitas").where("b", "==", id).get())) push("fitas/" + f.id, null, 0);
   for (const m of rows(await db.collection("marcas").where("b", "==", id).get())) push("marcas/" + m.id, null, 0);
   push("leitura/" + id, null, 0); push("livros/" + id, null, 0);
 }
