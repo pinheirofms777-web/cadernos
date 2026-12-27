@@ -2,7 +2,7 @@
 // Each page of each spread is its own element; the spreads either side of the open one are built ahead of time and
 // parked in a hidden holder, so a page can be picked up instantly. Page records are never changed in place: an edit
 // makes a new record, so "is this element up to date" is one comparison.
-import { $, make } from "./util.js";
+import { $, make, ui } from "./util.js";
 import { book } from "./book.js";
 import { srcOf } from "./store.js";
 import { drawInk, drawInkPart } from "./ink.js";
@@ -112,7 +112,7 @@ export function mark(el, p) {                         // the date in the corner,
 function build(i) {
   const el = make("div", "page " + (i % 2 ? "right" : "left")), doc = make("div", "doc");
   el.dataset.i = i;
-  doc.contentEditable = pages.ready ? "true" : "false";
+  doc.contentEditable = pages.ready && !ui.read ? "true" : "false";
   doc.spellcheck = true; doc.lang = "pt-BR";
   doc.setAttribute("role", "textbox"); doc.setAttribute("aria-multiline", "true"); doc.setAttribute("aria-label", "Página " + (i + 1));
   el.append(make("div", "when"), doc, make("div", "pics"), make("div", "num", String(i + 1)));
@@ -134,7 +134,7 @@ export function sync({ keep = null } = {}) {
   for (const s of slots) if (s.firstElementChild) mark(s.firstElementChild, s.firstElementChild._p);
   ribbon();
 }
-export function setReady(v) { pages.ready = v; for (const el of built.values()) el.querySelector(".doc").contentEditable = v ? "true" : "false"; }
+export function setReady(v) { pages.ready = v; for (const el of built.values()) el.querySelector(".doc").contentEditable = v && !ui.read ? "true" : "false"; }
 export const ribbon = () => $("flat").classList.toggle("marked", pages.spread === markSpread());
 
 // Keep the open spread and its neighbours built; drop the rest.

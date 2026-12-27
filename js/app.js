@@ -284,6 +284,7 @@ async function openNotebook(id, { page = null, lead = null, fly = false } = {}) 
   opening = false;
   await opened;
   if (broad() && now?.id === id) lanes(true);
+  if (covered() && prefs.get("lado", false) && reader.canSplit()) return seat();      // the book was beside the notebook when the app was left
   await tabsBack(id);
 }
 async function tabsBack(id) { if (!broad() || want.col !== "tabs") return; for (let k = 0; k < 40 && !pages.ready && now?.id === id; k++) await wait(100); if (now?.id === id && want.col === "tabs") openNotes(true); }
@@ -334,6 +335,15 @@ async function letGoOf(id) {
   else if (now?.id === id) { const near = l.filter((h) => !books.has(h.id)), j = near.findIndex((h) => h.id === id), next = near[j + 1] || near[j - 1]; if (!next || !(await jump(next.id))) return; }
   hands = hands.filter((h) => h.id !== id); prefs.set("abas", hands); drawHands();
 }
+// ---------------------------------------------------------------- only reading: pages turn, open, come close; nothing is written or moved
+let hinted = false;
+function readOnly(v, quiet = false) {
+  if (inking()) return; ui.read = v; prefs.set("ler", v); hinted = false; activeDoc()?.blur(); pick(null); if (v) toggleFormat(false);
+  setReady(pages.ready); document.body.classList.toggle("only-read", v);
+  const b = $("tool-read"); b.classList.toggle("on", v); b.lastChild.textContent = v ? "escrever" : "ler"; b.title = v ? "Voltar a escrever" : "Só ler, sem mudar nada"; b.setAttribute("aria-label", b.title); b.setAttribute("aria-pressed", v);
+  if (!quiet) say(v ? "Modo leitura: nada muda nos cadernos, neste aparelho." : "Pronto para escrever.", 3000);
+}
+flat.addEventListener("click", (e) => { if (ui.read && !hinted && e.target.closest(".doc") && getSelection().isCollapsed) { hinted = true; say("Modo leitura.", 4000, "voltar a escrever", () => readOnly(false)); } });
 // ---------------------------------------------------------------- the books in PDF: a tab each too, over the notebook or beside it
 let books = new Map();
 const covered = () => reader.shown() && !reader.split();
@@ -371,7 +381,7 @@ async function toNotebook(id) {
   hideBook(); if (now?.id === id) return; if (book.state === "shut") return openNotebook(id); return jump(id);
 }
 const target = () => ({ i: pageInView(), name: pages.nb?.name });
-const noteReady = () => { if (inking()) { say("Toque em “pronto” na escrita à mão antes de colar algo do livro.", 5000); return false; } if (now && book.state === "open" && pages.ready) return true; say("Abra um caderno primeiro: o trecho vai para a página em que ele estiver.", 6000); return false; };
+const noteReady = () => { if (ui.read) { say("Os cadernos estão no modo leitura.", 6000, "voltar a escrever", () => readOnly(false)); return false; } if (inking()) { say("Toque em “pronto” na escrita à mão antes de colar algo do livro.", 5000); return false; } if (now && book.state === "open" && pages.ready) return true; say("Abra um caderno primeiro: o trecho vai para a página em que ele estiver.", 6000); return false; };
 const landed = (i, what) => say(`${what} na página ${i + 1} de “${pages.nb.name}”.`, 6000, covered() ? "ver" : "", () => { hideBook(); });
 reader.initReader({ say, back: () => (reader.split() ? shutBookView() : hideBook()), has: () => !!now, ready: noteReady,
   split() { if (!now) return say("Abra um caderno primeiro, para ficar ao lado do livro."); prefs.set("lado", !reader.split()); seat(); },
@@ -699,11 +709,12 @@ async function exportBook(id) {
 }
 
 // ---------------------------------------------------------------- start
-initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol(want.col === "pages" ? "" : "pages"), settings: () => settings(now?.id), books: library, stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
+initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol(want.col === "pages" ? "" : "pages"), settings: () => settings(now?.id), books: library, read: () => readOnly(!ui.read), stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
 // On a wide screen a book is always open, so a new version waits for a minute without a touch; it reopens at the same page.
 let touched = -60000; for (const n of ["pointerdown", "keydown", "wheel"]) addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
+if (prefs.get("ler", false)) readOnly(true, true);
 window.__cad = { book, pages, ui, turn: turnDebug, store, goCaret, pose(v) { book.t = v; book.state = v >= 1 ? "open" : v > 0 ? "moving" : "shut"; draw(); }, get list() { return list; } };
 if (!window.__localDb) pwa.install(() => !ui.modal && !inAir && !carry && !opening && !swapping && ((book.state === "shut" && !reader.shown()) || (document.hidden && reader.shown() && !activeDoc()) || (!reader.shown() && broad() && book.state === "open" && !activeDoc() && !inking() && performance.now() - touched > 60000)));
 await metaReady;

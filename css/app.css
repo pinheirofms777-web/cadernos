@@ -657,3 +657,8 @@ body.beside #split { display: grid; place-items: center; }
 #split i { position: relative; width: 10px; height: 56px; border-radius: 5px; background: #d9cfb4; box-shadow: 0 0 0 3px var(--night); } #split i::after { content: ""; position: absolute; inset: 18px 4px; border: solid #1d2440; border-width: 0 1px; }
 body.sliding #split i, #split:focus-visible i { background: #fff; } body.sliding { cursor: col-resize; } body.sliding #reader, body.sliding #desk { pointer-events: none; }
 body.slim #bar span, body.rslim #rdBar span { display: none; } body.slim #bar button { width: 44px; flex-basis: 44px; }
+
+/* only reading */
+body.only-read :is(#tool-text, #tool-ink, #tool-pic, #tool-undo, #tool-redo, #tool-mark, #tool-book, #notes .which, #notes > .dots, #notes .nrow .quiet, #notes .nlist > p) { display: none; }
+body.only-read :is(#tailHit, #ribHit) { pointer-events: none; } body.only-read .pic { cursor: default; pointer-events: none; } body.only-read .doc { cursor: auto; } body.only-read .doc.fresh::before { content: ""; }
+@media (max-width: 699px) { #tool-redo:disabled { display: none; } } body.beside #tool-redo:disabled { display: none; }

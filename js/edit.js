@@ -117,6 +117,7 @@ function placeCaret(doc, off) {
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
 }
 export async function goCaret(i, off = "end") {             // to a page, turning to it if it is not in view
+  if (ui.read) return;
   const spread = i >> 1;
   if (spread !== pages.spread) {
     if (coarse()) { show(spread); api.pan(i % 2); }         // the keyboard closes if the focus is let go of, so no turn here
@@ -278,7 +279,7 @@ flat.addEventListener("paste", (e) => {
 });
 const images = (data) => [...(data?.files || [])].filter((f) => f.type.startsWith("image/"));
 addEventListener("paste", (e) => {
-  if (book.state !== "open" || ui.modal || e.target.closest?.("input, textarea, .doc")) return;
+  if (book.state !== "open" || ui.modal || ui.read || e.target.closest?.("input, textarea, .doc")) return;
   const files = images(e.clipboardData); if (files.length) { e.preventDefault(); addPictures(files, pageInView()); }
 });
 addEventListener("dragover", (e) => e.preventDefault());
@@ -286,13 +287,13 @@ addEventListener("drop", (e) => {
   const files = images(e.dataTransfer);
   if (!files.length) { if (!e.target.closest?.(".doc")) e.preventDefault(); return; }
   e.preventDefault();
-  if (book.state !== "open" || ui.modal) return;
+  if (book.state !== "open" || ui.modal || ui.read) return;
   const el = document.elementFromPoint(e.clientX, e.clientY)?.closest(".page");
   addPictures(files, el ? iOf(el) : pageInView());
 });
 flat.addEventListener("click", (e) => {                     // a tap on a box ticks it
   const d = e.target.closest?.(".doc");
-  if (!d || !pages.ready) return;
+  if (!d || !pages.ready || ui.read) return;
   const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
   let n;
   while ((n = w.nextNode())) for (const m of n.data.matchAll(/[☐☑]/g)) {
@@ -307,7 +308,7 @@ flat.addEventListener("click", (e) => {                     // a tap on a box ti
   }
 });
 addEventListener("keydown", (e) => {
-  if (book.state !== "open" || ui.modal) return;
+  if (book.state !== "open" || ui.modal || ui.read) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
   if (mod && k === "z") { e.preventDefault(); e.shiftKey ? travel(redo, undo) : travel(undo, redo); }
   else if (mod && k === "y") { e.preventDefault(); travel(redo, undo); }
@@ -383,6 +384,7 @@ const TOOLS = [
   ["redo", "refazer", "Refazer", '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', () => travel(redo, undo)],
   ["mark", "marcar", "Marcar esta página com a fita", '<path d="M8 3.5h8v16l-4-3.6-4 3.6z"/>', () => { activeDoc()?.blur(); pick(null); api.ribbon(); }],
   ["tabs", "post-its", "Post-its: colar e ver todos", '<path d="M4 4h11v16H4z"/><path d="M15 6.5h5.5v4H15zM15 13.5h4v4h-4z"/>', () => { pick(null); api.tabs(); }],
+  ["read", "ler", "Só ler, sem mudar nada", '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', () => api.read()],
   ["shelf", "livros", "Livros em PDF", '<path d="M4.5 4h4v16h-4zM8.5 6h4v14h-4zM13.6 6.6l3.9-1 3.6 13.9-3.9 1z"/>', () => api.books()],
   ["book", "caderno", "Nome, capa, folha e páginas", '<rect x="5" y="3.5" width="14" height="17" rx="1.8"/><path d="M15.2 3.5v17M8 8h4"/>', () => api.settings()],
 ];
@@ -542,7 +544,7 @@ let hold = null;
 flat.addEventListener("pointerdown", (e) => {
   const n = e.target.closest?.(".pic");
   if (!n) { if (sel) pick(null); return; }
-  if (e.target.closest(".picbar") || e.button !== 0 || ui.modal || turning() || !pages.ready) return;
+  if (e.target.closest(".picbar") || e.button !== 0 || ui.modal || ui.read || turning() || !pages.ready) return;
   e.preventDefault();
   activeDoc()?.blur();
   const i = iOf(n), p = pageAt(i).pics.find((x) => x.id === n.dataset.id), g = geometry(), box = i % 2 ? g.right : g.left, r = n.getBoundingClientRect();

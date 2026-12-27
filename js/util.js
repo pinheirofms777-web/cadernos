@@ -3,7 +3,8 @@ export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
-export const ui = { modal: 0, rd: 0 };        // something is over the diary (zoom, add animation, a dialog): pages stay put
+export const ui = { modal: 0, rd: 0, read: false };       // read: the notebooks are only being read, nothing in them changes
+// modal: something is over the diary (zoom, add animation, a dialog): pages stay put
 export const sineInOut = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 export const frame = () => new Promise((r) => requestAnimationFrame(r));
 // Under 700px wide the diary is laid out for a phone: one page at a time.

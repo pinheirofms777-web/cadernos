@@ -95,7 +95,7 @@ flat.addEventListener("pointermove", (e) => {
   if (!hold || e.pointerId !== hold.pid) return;
   e.stopImmediatePropagation();
   const dy = e.clientY - hold.y0;
-  if (!hold.moved && Math.abs(dy) < 8) return;
+  if (ui.read || (!hold.moved && Math.abs(dy) < 8)) return;
   hold.moved = true; hold.y = clamp(hold.t.y + dy / geometry().left.h, 0.02, 0.9);
   for (const x of flat.querySelectorAll(`[data-id="${hold.t.id}"]`)) { x.style.top = x.classList.contains("flag") ? hold.y * 100 + "%" : (book.meta.open.leftPage.y + hold.y * book.meta.open.leftPage.h) * 100 + "%"; x.classList.add("held"); }
 }, true);
