@@ -148,7 +148,7 @@ function update() {
 }
 function wipe(c) { c.task?.cancel(); c.lt?.cancel(); c.dead = true; for (const x of [c.cv, c.lens]) if (x) { x.width = x.height = 0; } c.page?.cleanup(); }
 async function next() {                                      // one page drawn at a time, the ones in sight first
-  const me = R; if (!me || me.job || me.pinch) return;
+  const me = R; if (!me || me.job || me.pinch || me.slide) return;
   const [a, b] = me.span, due = [...me.cards].filter(([, c]) => c.k !== me.k || c.w !== me.w0).sort(([i], [j]) => (i < a ? a - i + 9 : i > b ? i - b + 9 : i - a) - (j < a ? a - j + 9 : j > b ? j - b + 9 : j - a))[0];
   if (!due) return;
   const [i, c] = due; me.job = c;
@@ -176,7 +176,7 @@ async function words(me, i, page) { if (!me.items.has(i)) { me.items.set(i, awai
 // Brought close, the part in sight is drawn over again with every dot the screen has.
 function unlens(c) { if (c.lens) { c.lens.remove(); c.lens.width = 0; c.lens = null; } }
 async function sharpen() {
-  const me = R; if (!me?.ready || me.pinch || root.hidden) return;
+  const me = R; if (!me?.ready || me.pinch || me.slide || root.hidden) return;
   const V = view.getBoundingClientRect();
   for (const [, c] of me.cards) if (c.soft && c.k === me.k && !c.dead) {
     const q = c.el.getBoundingClientRect(), m = 60, x0 = Math.max(0, V.left - q.left - m), y0 = Math.max(0, V.top - q.top - m), x1 = Math.min(q.width, V.right - q.left + m), y1 = Math.min(q.height, V.bottom - q.top + m);
@@ -395,6 +395,7 @@ export function lights() {
   const s = $("rd-split"), b = $("rd-back"); if (!s) return; s.hidden = !canSplit(); s.classList.toggle("on", split()); b.lastChild.textContent = split() ? "fechar" : api.has() ? "caderno" : "voltar"; b.title = split() ? "Fechar o livro" : "Voltar ao caderno"; b.setAttribute("aria-label", b.title);
 }
 export function rename(rec) { if (R?.id === rec.id) { R.rec = rec; label(); } }
+export function slide(v) { if (R) R.slide = v; }           // the line between book and notebook is being dragged: the pages are only stretched
 export function relay() { if (shown()) { lights(); lay(); update(); } }
 export function initReader(a) {
   api = a;

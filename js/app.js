@@ -337,9 +337,25 @@ async function letGoOf(id) {
 // ---------------------------------------------------------------- the books in PDF: a tab each too, over the notebook or beside it
 let books = new Map();
 const covered = () => reader.shown() && !reader.split();
+const LEAST = 340;                                           // neither side gets narrower than this
+const share = (part = prefs.get("parte", 0.5)) => Math.round(clamp(innerWidth * part, LEAST, innerWidth - LEAST));
+{                                                            // the line between the two: dragged, it gives to one side what it takes from the other
+  const bar = $("split"); let d = null, due = 0;
+  const to = (x) => { const rd = share(1 - x / innerWidth); if (rd === ui.rd) return; ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); document.body.classList.toggle("slim", innerWidth - rd < 470); document.body.classList.toggle("rslim", rd < 400); if (book.state === "open") draw(); reader.relay(); };
+  const set = (part) => { prefs.set("parte", +part.toFixed(4)); ui.rd = -1; seat(); };
+  bar.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); bar.setPointerCapture(e.pointerId); d = { id: e.pointerId, off: e.clientX - (innerWidth - ui.rd), x: e.clientX, moved: false }; });
+  bar.addEventListener("pointermove", (e) => {
+    if (!d || e.pointerId !== d.id) return; if (!d.moved && Math.abs(e.clientX - d.x) < 4) return;
+    if (!d.moved) { d.moved = true; activeDoc()?.blur(); plain(); reader.slide(true); document.body.classList.add("sliding"); }
+    d.at = e.clientX - d.off; due ||= requestAnimationFrame(() => { due = 0; if (d) to(d.at); });
+  });
+  for (const n of ["pointerup", "pointercancel"]) bar.addEventListener(n, (e) => { if (!d || e.pointerId !== d.id) return; const m = d; d = null; if (!m.moved) return; if (n === "pointerup") to(m.at); reader.slide(false); document.body.classList.remove("sliding"); set(ui.rd / innerWidth); });
+  bar.addEventListener("dblclick", () => set(0.5));
+  bar.addEventListener("keydown", (e) => { const k = { ArrowLeft: 0.05, ArrowRight: -0.05 }[e.key]; if (!k) return; e.preventDefault(); e.stopPropagation(); set(share(ui.rd / innerWidth + k) / innerWidth); });
+}
 function seat() {                                            // how much of the screen the book has: all of it, or a half beside the notebook
-  const half = reader.shown() && prefs.get("lado", false) && reader.canSplit() && (!!now || ui.rd > 0), rd = half ? Math.round(innerWidth / 2) : 0, was = ui.rd, st = document.body.classList;
-  ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); st.toggle("reading", reader.shown()); st.toggle("beside", half);
+  const half = reader.shown() && prefs.get("lado", false) && reader.canSplit() && (!!now || ui.rd > 0), rd = half ? share() : 0, was = ui.rd, st = document.body.classList;
+  ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); st.toggle("reading", reader.shown()); st.toggle("beside", half); st.toggle("slim", half && innerWidth - rd < 470); st.toggle("rslim", half && rd < 400);
   if (was !== rd) { ui.seating = true; dispatchEvent(new Event("resize")); ui.seating = false; if (!rd && broad() && now) paintPages(); }
   drawHands(); reader.relay();
 }

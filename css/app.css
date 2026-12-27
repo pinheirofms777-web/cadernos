@@ -649,3 +649,11 @@ body.reading #say:not(:empty) { width: max-content; }
 body.beside.is-shut #shelf { padding-top: calc(var(--top) + var(--ab) + 8px); }
 body.beside #ink { right: var(--rd); }
 body.beside.inking #abas { visibility: hidden; }
+
+/* the line between notebook and book */
+#split { display: none; position: fixed; z-index: 31; top: calc(var(--top) + var(--ab)); bottom: 0; right: calc(var(--rd) - 14px); width: 28px; cursor: col-resize; touch-action: none; outline: none; }
+body.beside #split { display: grid; place-items: center; }
+#split::before { content: ""; position: absolute; top: 0; bottom: 0; left: 13px; width: 2px; background: #2a3248; }
+#split i { position: relative; width: 10px; height: 56px; border-radius: 5px; background: #d9cfb4; box-shadow: 0 0 0 3px var(--night); } #split i::after { content: ""; position: absolute; inset: 18px 4px; border: solid #1d2440; border-width: 0 1px; }
+body.sliding #split i, #split:focus-visible i { background: #fff; } body.sliding { cursor: col-resize; } body.sliding #reader, body.sliding #desk { pointer-events: none; }
+body.slim #bar span, body.rslim #rdBar span { display: none; } body.slim #bar button { width: 44px; flex-basis: 44px; }
