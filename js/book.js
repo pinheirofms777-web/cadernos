@@ -1,6 +1,6 @@
 // The book as an object: rendered frames while it lifts off the desk, then a flat CSS book whose cover swings.
 // One pose function, t 0 (shut on the desk) to 1 (open, filling the stage).
-import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap, broad, ui } from "./util.js";
+import { $, clamp, lerp, easeInOutCubic, sineInOut, tween, phone, topGap, broad, ui, SIDE } from "./util.js";
 
 const FRAMES = 20;
 
@@ -98,6 +98,7 @@ export async function loadArt(color) {
 // Everything that depends on the stage size.
 export const BAR = 56;                                          // px kept for the tools when they lie along the top
 export function columns() {
+  if (ui.rd) return { p: 0, c: SIDE, pile: 0, col: ui.side && innerWidth - ui.rd - SIDE >= 330 ? SIDE : 0 };      // beside a book: only the list of pages, and over the notebook when there is no room next to it
   const b = broad(), p = b ? (innerWidth < 1200 ? 168 : 196) : 0, c = b ? (innerWidth < 1200 ? 216 : 256) : 0;
   return { p, c, pile: p * book.pile, col: c * book.col };
 }
@@ -107,7 +108,7 @@ export function geometry(near = book.zoom) {
   let H = Math.min(h * 1.05, (w * 0.94) / 0.74 / 1.5), W = 1.5 * H, oL = (w - W) / 2, oT = (h - H) / 2;
   const poke = book.tabs ? 0.05 : 0, bw = O.book.w + poke;      // what the tabs add to the book's width
   if (book.tabs && !phone() && (w - O.book.w * W) / 2 >= 74) { W = Math.min(W, (w - 152) / bw); H = W / 1.5; oL = (w - W) / 2; oT = (h - H) / 2; }
-  const side = !phone() && !broad() && (w - O.book.w * W) / 2 >= 74;        // room for the tools beside the book
+  const side = !phone() && !broad() && !ui.rd && (w - O.book.w * W) / 2 >= 74;        // room for the tools beside the book
   if (side && book.slip) {
     const from = 330, W2 = Math.min(W, (w - from - 14) / bw), room = w - from - 14, W1 = lerp(W, W2, book.slip);
     oL = lerp(oL, Math.max((w - W2) / 2, from + Math.min(0, room - bw * W2) - (O.book.x - poke / 2) * W2), book.slip); W = W1; H = W / 1.5; oT = (h - H) / 2;

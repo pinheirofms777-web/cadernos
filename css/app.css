@@ -536,7 +536,7 @@ body:not(.can-ink) #tool-ink { display: none; }
 /* ================================================================ wide screens: the pile, the pages, the book */
 :root { --x: 0px; --pw: 0px; --cw: 0px; --pile: 1; }
 #col, #none { display: none; }
-body:not(.broad) #tool-col { display: none; }
+body:not(.broad, .beside) #tool-col { display: none; }
 body.broad #shelf { visibility: visible; z-index: 7; right: auto; left: calc(var(--pw) * (var(--pile) - 1)); width: var(--pw); background: var(--night); }
 body.broad #top { padding: 0 0 0 14px; height: 58px; } body.broad #top h1 { font-size: 24px; } body.broad #topNew { width: 48px; height: 48px; }
 body.broad #tiles { margin-top: 8px; }
@@ -651,7 +651,7 @@ body.beside #ink { right: var(--rd); }
 body.beside.inking #abas { visibility: hidden; }
 
 /* the line between notebook and book */
-#split { display: none; position: fixed; z-index: 31; top: calc(var(--top) + var(--ab)); bottom: 0; right: calc(var(--rd) - 14px); width: 28px; cursor: col-resize; touch-action: none; outline: none; }
+#split { display: none; position: fixed; z-index: 16; top: calc(var(--top) + var(--ab)); bottom: 0; right: calc(var(--rd) - 14px); width: 28px; cursor: col-resize; touch-action: none; outline: none; }
 body.beside #split { display: grid; place-items: center; }
 #split::before { content: ""; position: absolute; top: 0; bottom: 0; left: 13px; width: 2px; background: #2a3248; }
 #split i { position: relative; width: 10px; height: 56px; border-radius: 5px; background: #d9cfb4; box-shadow: 0 0 0 3px var(--night); } #split i::after { content: ""; position: absolute; inset: 18px 4px; border: solid #1d2440; border-width: 0 1px; }
@@ -675,3 +675,21 @@ body.only-read :is(#tailHit, #ribHit) { pointer-events: none; } body.only-read .
 .thumb { --U: 1.8px; }
 .page.large { --u: calc(var(--U) * .74); } .page.large.left { border-radius: calc(var(--U) * 2.4) 0 0 calc(var(--U) * 2.4); } .page.large.right { border-radius: 0 calc(var(--U) * 2.4) calc(var(--U) * 2.4) 0; } .leafp .page.large { border-radius: 0; }
 .page.large .doc { height: calc(var(--u) * 64.4); } .page.large :is(.pic, .flag) { --u: var(--U); }
+
+/* nothing that opens over the screen has the line across it */
+body.inking #split { z-index: 31; }
+body:has(#sheet:not([hidden]), #spin:not([hidden]), #zoom:not([hidden])) #split { display: none; }
+/* the ribbon comes to rest once the page is down */
+#flat.rib-in #ribR, #flat.rib-in #back::after { animation: ribin 260ms ease-out; } @keyframes ribin { from { opacity: 0; } }
+/* the list of pages and sticky tabs, with a book beside the notebook */
+body.beside.aside.is-open #col { display: flex; flex-direction: column; position: absolute; z-index: 9; left: 0; top: calc(var(--top) + var(--ab) + 56px); bottom: 0; width: var(--cw); background: var(--night); box-shadow: 1px 0 0 #2a3248; }
+.prow[hidden], .cnone[hidden] { display: none; } .cnone { margin: 10px 8px; font: 16px/1.3 "Mansalva", "Bradley Hand", cursive; color: rgba(233, 226, 207, .7); }
+/* writing by hand in a narrow space: the tools get a line of their own, so the page keeps its place */
+#ink { container: ink / inline-size; }
+@container ink (max-width: 760px) {
+  .itop { flex-wrap: wrap; justify-content: space-between; } .itop .itb { order: 3; flex: 1 0 100%; box-sizing: border-box; }
+}
+@container ink (max-width: 600px) {
+  .itb button { min-width: 32px; padding: 0 4px; height: 38px; } .itb .sw { min-width: 27px; } .itb .sz { min-width: 27px; } .itb .sp { margin: 0 1px; }
+  .izb button { min-width: 34px; padding: 0 5px; } .izb button span { display: none; } .izb { gap: 3px; }
+}

@@ -8,7 +8,7 @@ import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, re
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
-import { want, lay, lanes, setPile, setCol, paintPages, initSide } from "./side.js";
+import { want, lay, lanes, setPile, setCol, setSide, paintPages, initSide } from "./side.js";
 import * as reader from "./reader.js";
 import * as pwa from "./pwa.js";
 import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk } from "./ink.js";
@@ -57,7 +57,7 @@ function lying(n, size) {                                   // the shut book: it
   return l;
 }
 // On a phone the notebooks lie in a pile, each showing its head and the sticky tabs at its edge. A tap takes one out into the hand.
-const pile = () => phone() || broad(), piled = () => document.body.classList.contains("pile");
+const pile = () => phone() || broad() || ui.rd > 0, piled = () => document.body.classList.contains("pile");
 function desk(dropped = "") {
   if (!book.meta) return;                                   // a resize can come before the desk is there
   document.body.classList.toggle("pile", pile()); drawHands();
@@ -88,7 +88,7 @@ function desk(dropped = "") {
 }
 const face = (w) => { const C = book.meta.cover.closed, iw = w / C.w; return { w, h: Math.round((C.h * iw) / 1.5), iw, ih: iw / 1.5, x: C.x * iw, y: C.y * (iw / 1.5) }; };
 function heap(dropped) {
-  const all = alive(), wide = broad(), W = wide ? columns().p : Math.min(innerWidth, 430), f = face(W - (wide ? 34 : 46)), y = $("shelf").scrollTop;
+  const all = alive(), wide = broad(), W = wide ? columns().p : Math.min(innerWidth - ui.rd, 430), f = face(W - (wide ? 34 : 46)), y = $("shelf").scrollTop;
   const room = innerHeight - topGap() - 78 - 64, step = Math.round(clamp((room - f.h * 0.52) / Math.max(1, all.length - 1), 86, 132));
   tiles.style.cssText = `width:${W}px;height:${all.length ? step * (all.length - 1) + f.h : 200}px`;
   tiles.replaceChildren(...all.map((n, i) => {
@@ -348,8 +348,7 @@ flat.addEventListener("click", (e) => { if (ui.read && !hinted && e.target.close
 // ---------------------------------------------------------------- the books in PDF: a tab each too, over the notebook or beside it
 let books = new Map();
 const covered = () => reader.shown() && !reader.split();
-const LEAST = 340;                                           // neither side gets narrower than this
-const share = (part = prefs.get("parte", 0.5)) => Math.round(clamp(innerWidth * part, LEAST, innerWidth - LEAST));
+const share = (part = prefs.get("parte", 0.5)) => Math.round(clamp(innerWidth * part, 340, innerWidth - 380));      // neither side gets too narrow to use
 {                                                            // the line between the two: dragged, it gives to one side what it takes from the other
   const bar = $("split"); let d = null, due = 0;
   const to = (x) => { const rd = share(1 - x / innerWidth); if (rd === ui.rd) return; ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); document.body.classList.toggle("slim", innerWidth - rd < 470); document.body.classList.toggle("rslim", rd < 400); if (book.state === "open") draw(); reader.relay(); };
@@ -366,8 +365,8 @@ const share = (part = prefs.get("parte", 0.5)) => Math.round(clamp(innerWidth * 
 }
 function seat() {                                            // how much of the screen the book has: all of it, or a half beside the notebook
   const half = reader.shown() && prefs.get("lado", false) && reader.canSplit() && (!!now || ui.rd > 0), rd = half ? share() : 0, was = ui.rd, st = document.body.classList;
-  ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); st.toggle("reading", reader.shown()); st.toggle("beside", half); st.toggle("slim", half && innerWidth - rd < 470); st.toggle("rslim", half && rd < 400);
-  if (was !== rd) { ui.seating = true; dispatchEvent(new Event("resize")); ui.seating = false; if (!rd && broad() && now) paintPages(); }
+  ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); st.toggle("reading", reader.shown()); st.toggle("beside", half); st.toggle("aside", half && !!ui.side); st.toggle("slim", half && innerWidth - rd < 470); st.toggle("rslim", half && rd < 400);
+  if (was !== rd) { ui.seating = true; dispatchEvent(new Event("resize")); ui.seating = false; if (now) paintPages(); }
   drawHands(); reader.relay();
 }
 async function openBook(id) {
@@ -493,7 +492,7 @@ let deskDown = null;
 addEventListener("pointerdown", (e) => { deskDown = book.state === "open" && e.button === 0 && !activeDoc() && !picked() && clearOfBook(e.clientX, e.clientY) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
 $("desk").addEventListener("click", (e) => {
   const d = deskDown; deskDown = null;
-  if (book.state !== "open" || ui.modal || !d || turning() || broad()) return;      // on a wide screen the pile is right there: a stray click closes nothing
+  if (book.state !== "open" || ui.modal || !d || turning() || broad() || ui.rd) return;      // on a wide screen the pile is right there: a stray click closes nothing
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && performance.now() - d.t < 700) closeNotebook();
 });
 initRibbon({
@@ -525,10 +524,16 @@ function goto(i) {                                          // from the column s
   if (book.state !== "open" || ui.modal) return;
   activeDoc()?.blur(); pick(null); lookAt(i);
   if (zoomed()) return turnTo(i - pageInView());
-  whenIdle(() => { flipTo(i >> 1); lookAt(i); });
+  whenIdle(() => { flipTo(i >> 1); lookAt(i); if (phone()) panTo(i % 2, 620); });
+  if (ui.rd && ui.side && !columns().col) beside("");       // it lay over the notebook: out of the way once a page is chosen
+}
+function beside(m) {
+  if (notesOpen()) openNotes(false, pageInView() % 2);
+  setSide(m); document.body.classList.toggle("aside", !!m); ui.seating = true; dispatchEvent(new Event("resize")); ui.seating = false; reader.relay(); paintPages();
 }
 function showCol(m) {                                       // the column: the pages, the sticky tabs, or put away
   if (book.state !== "open" || ui.modal) return;
+  if (ui.rd) return beside(m);
   if (m === "tabs") return notesOpen() ? null : whenIdle(() => { if (!notesOpen()) openNotes(true); });   // a page may still be going over
   if (notesOpen()) { closing = true; openNotes(false, pageInView() % 2); closing = false; }
   setCol(m);
@@ -714,7 +719,7 @@ async function exportBook(id) {
 }
 
 // ---------------------------------------------------------------- start
-initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol(want.col === "pages" ? "" : "pages"), settings: () => settings(now?.id), books: library, read: () => readOnly(!ui.read), stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
+initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol((ui.rd ? ui.side : want.col === "pages") ? "" : "pages"), settings: () => settings(now?.id), books: library, read: () => readOnly(!ui.read), stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
 // On a wide screen a book is always open, so a new version waits for a minute without a touch; it reopens at the same page.

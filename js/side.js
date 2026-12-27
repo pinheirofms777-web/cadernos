@@ -1,6 +1,6 @@
 // On a wide screen there is no desk to go back to: the pile stays at the left, then a column with the pages of the open
 // notebook and its sticky tabs, then the book. Pile and column can each be put away, to write with the whole screen.
-import { $, make, lerp, easeInOutCubic, tween, prefs, broad } from "./util.js";
+import { $, make, lerp, easeInOutCubic, tween, prefs, broad, ui } from "./util.js";
 import { book, draw, columns } from "./book.js";
 import { pages, pageAt, idAt, large, inkAt, textOf, filled, lastFilled, clean, picEl } from "./pages.js";
 import { drawInk } from "./ink.js";
@@ -22,13 +22,16 @@ export function lanes(open, ms = 240) {
   if (!broad() || !ms || (to[0] === from[0] && to[1] === from[1])) { [book.pile, book.col] = to; lay(); if (book.state === "open") draw(); return; }
   tween(ms, (k) => { if (id !== run) return; const e = easeInOutCubic(k); book.pile = lerp(from[0], to[0], e); book.col = lerp(from[1], to[1], e); lay(); if (book.state === "open") draw(); });
 }
+ui.side = prefs.get("lado.col", "");
+const shown = () => (ui.rd ? ui.side : want.col);
+export function setSide(m) { ui.side = m; prefs.set("lado.col", m); seenAt = ""; }      // the same list, beside a notebook that shares the screen with a book
 export function setPile(v) { want.pile = v ? 1 : 0; prefs.set("pile", want.pile); lanes(true); }
 export function setCol(m) { want.col = m; prefs.set("col", m); lanes(true); if (m) paintPages(); }
 function light() {
   const b = broad(), d = $("tool-desk"), p = $("tool-col"); if (!d || !p) return;
   d.lastChild.textContent = b ? "cadernos" : "mesa"; d.classList.toggle("on", b && !!want.pile); d.title = b ? (want.pile ? "Esconder os cadernos" : "Mostrar os cadernos") : "Fechar e voltar à mesa"; d.setAttribute("aria-label", d.title);
-  p.classList.toggle("on", want.col === "pages"); p.title = want.col === "pages" ? "Esconder as páginas e os post-its" : "Mostrar as páginas e os post-its"; p.setAttribute("aria-label", p.title);
-  for (const x of heads.children) if (x.dataset.m) x.setAttribute("aria-pressed", x.dataset.m === want.col);
+  const on = ui.rd ? !!ui.side : want.col === "pages"; p.classList.toggle("on", on); p.title = on ? "Esconder as páginas e os post-its" : "Mostrar as páginas e os post-its"; p.setAttribute("aria-label", p.title);
+  for (const x of heads.children) if (x.dataset.m) x.setAttribute("aria-pressed", x.dataset.m === shown());
 }
 
 // ---------------------------------------------------------------- the pages, each with a small picture of itself
@@ -59,9 +62,11 @@ const lineOf = (p, i) => {
   return t ? t.slice(0, 60) : inkAt(i) ? "escrita à mão" : p?.pics?.length ? p.pics.find((q) => q.cap)?.cap || "imagem" : "";
 };
 let due = 0, seenAt = "";
+const none = make("p", "cnone", "Nenhum post-it neste caderno. Cole o primeiro em “post-its”, na barra."); none.hidden = true; rowsEl.append(none);
 export function paintPages(ms = 0) { clearTimeout(due); due = setTimeout(paint, ms); }
 function paint() {
-  if (!broad() || !pages.nb || want.col !== "pages") return;
+  if (!pages.nb || (ui.rd ? !ui.side : !broad() || want.col !== "pages")) return;
+  const only = ui.rd && ui.side === "tabs";                    // just the pages with a sticky tab
   const tabs = pages.nb.tabs || [], n = Math.max(0, lastFilled(), pages.nb.mark ?? 0, ...tabs.map((t) => t.p), pages.spread * 2 + 1) + 1;
   for (const [i, r] of rows) if (i >= n) { eye.unobserve(r); r.remove(); rows.delete(i); }
   for (let i = 0; i < n; i++) {
@@ -75,8 +80,10 @@ function paint() {
       r._sig = sig; const w = r.lastChild; w.replaceChildren(make("b", text ? "" : "none", text || "em branco"), make("small", "", `página ${i + 1}${pages.nb.mark === i ? ", com a fita" : ""}`));
       for (const t of mine) { const e = make("em", "", t.t || "post-it"); e.style.setProperty("--c", (TINT[t.c] || TINT[0])[0]); w.append(e); }
     }
+    r.hidden = only && !mine.length;
     r.setAttribute("aria-current", i >> 1 === pages.spread); if (r._seen) thumb(r);
   }
+  none.hidden = !only || tabs.length > 0;
   const at = pages.nb.id + ":" + pages.spread;
   if (at !== seenAt) { seenAt = at; const r = rows.get(pages.spread * 2), l = rows.get(pages.spread * 2 + 1) || r, b = rowsEl; if (r.offsetTop < b.scrollTop || l.offsetTop + l.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = r.offsetTop - 60; }
 }

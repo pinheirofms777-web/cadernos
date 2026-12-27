@@ -95,10 +95,8 @@ function render() {
   const all = [[-m.W, -m.H], [2 * m.W, -m.H], [2 * m.W, 2 * m.H], [-m.W, 2 * m.H]];
   hooks.move(css(clipPoly(all, n, M, 1)), css(clipPoly(all, n, M, -1).map((q) => [2 * m.sx - q[0], q[1]])), flap.style.transform);
   // Leaving the marked spread, the turning page takes its half of the ribbon out of sight with it;
-  // arriving, the half on the far side shows only where the page has landed.
-  if (T.rib) rib.style.clipPath = T.rib === "leave" ? css(still) : css(landed);
-  // Arriving, that half lies on the page still in the air: it only shows as the page comes down flat by the spine.
-  if (T.rib === "arrive") { const t = clamp((prog - 0.86) / 0.14); rib.style.opacity = (t * t * (3 - 2 * t)).toFixed(3); }
+  // arriving, there is none to see until the page lies flat: a ribbon standing upright on a page still in the air looks torn off.
+  if (T.rib === "leave") rib.style.clipPath = css(still);
 
   // Shading, all fading as the page lands on either side.
   const k = clamp(d / (0.16 * m.w)) * clamp((1 - prog) / 0.1);
@@ -137,13 +135,13 @@ function start(dir, gy, mode, to) {
   hooks.start(next);
   flatEl.classList.add("turning-" + (side ? "r" : "l"));
   T.rib = pages.spread === markSpread() ? "leave" : next === markSpread() ? "arrive" : null;
-  rib.style.display = T.rib ? "block" : ""; rib.style.opacity = "";
-  if (T.rib) {
-    const leave = T.rib === "leave", mine = leave ? side : 1 - side;       // which half rides in the turn layer
-    ribG.className = mine ? "right" : "left";
-    rib.style.zIndex = leave ? 1 : 4;                                       // on the lifting page, or on the landed one
-    flatEl.dataset.rib = mine ? "l" : "r";                                  // the other half stays where it lies
-  }
+  rib.style.display = T.rib === "leave" ? "block" : ""; rib.style.opacity = "";
+  flatEl.classList.remove("rib-in");
+  if (T.rib === "leave") {
+    ribG.className = side ? "right" : "left";                               // the half that goes with the lifting page
+    rib.style.zIndex = 1;
+    flatEl.dataset.rib = side ? "l" : "r";                                  // the other half stays where it lies
+  } else if (T.rib) flatEl.dataset.rib = "-";
   render();
   requestAnimationFrame(tick);
   return T;
@@ -163,6 +161,7 @@ function end(over) {
   }
   layer.classList.remove("on");
   flatEl.classList.remove("turning-r", "turning-l");
+  if (over && T.rib === "arrive") flatEl.classList.add("rib-in");
   delete flatEl.dataset.rib; flatEl.style.removeProperty("--tm"); rib.style.display = "";
   T = null;
   tidy();
