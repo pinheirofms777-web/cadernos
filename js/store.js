@@ -1,5 +1,6 @@
 import { openHere, urlOf } from "./pwa.js";
 // Where notebooks live: this device, and a copy in the owner's private repository (pwa.js).
+//   (rule: "dots", or "dots-g" when new pages are large sheets)
 //   cadernos/<id>  { name, cover, font, rule, pages: [page id or ""], created, trash }
 //   folhas/<id>    { nb, html, pics: [{ id, src, x, y, w, r, k, cap, tape }], at, cont, u }
 //   tinta/<page id> { nb, k: [stroke] }   what was written by hand on that page (ink.js); apart, for it is heavy and changes at another pace
@@ -17,6 +18,7 @@ const pending = new Map();                                  // path -> { data | 
 
 const readOut = () => { try { return JSON.parse(localStorage.getItem(OUT)) || {}; } catch { return {}; } };
 const writeOut = (o) => { try { localStorage.setItem(OUT, JSON.stringify(o)); } catch { /* full or private: the database still gets it */ } };
+// The size of the sheet goes in the page's own id, for good: "-g" at the end is a large one. Every version of the app keeps ids as they are.
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export let status = "idle";                                 // idle | saving | trouble

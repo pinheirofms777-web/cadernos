@@ -4,7 +4,7 @@ import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geome
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
-import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, clip, quote, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
+import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, clip, quote, canGrow, growPage, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
@@ -263,12 +263,13 @@ onStep((dir) => {                                           // a swipe: the othe
 // ---------------------------------------------------------------- open, close
 const find = (id) => list.find((n) => n.id === id);
 function dress(n) {                                         // the look a notebook gives its pages
-  flat.dataset.rule = RULES[n.rule] ? n.rule : "dots";
+  flat.dataset.rule = ruled(n);
   document.documentElement.style.setProperty("--hand", family("Mansalva"));
   flat.style.setProperty("--hand", family(n.font));
   book.name = n.name;
   $("desk").style.setProperty("--stampfont", family(n.font));
 }
+const ruled = (n) => { const r = String(n.rule || "").replace(/-g$/, ""); return RULES[r] ? r : "dots"; }, isLarge = (n) => /-g$/.test(n.rule || "");
 let opening = false;
 async function openNotebook(id, { page = null, lead = null, fly = false } = {}) {      // lead: it is in the hand, and is brought round to face front first
   if (book.state !== "shut" || (ui.modal && !lead) || opening) return;
@@ -511,8 +512,8 @@ initInk({
   has: (i) => i >= 0 && i < spreadCount() * 2, rule: () => flat.dataset.rule, hand: () => flat.style.getPropertyValue("--hand"),
   leaf(i) { if (i >> 1 !== pages.spread) show(i >> 1); return elAt(i); },
   read: (i) => inkAt(i)?.k || [],
-  save(i, k) { const fresh = !pageAt(i); putInk(i, k); if (fresh) clearHistory(); },        // undoing the typing must not take away a page the pen made
-  opened(on, i) { pwa.hold(on); if (on) return; store.flush(); sync(); drawTabs(); buttons(); lookAt(i); book.pan = panAim = i % 2; draw(); },
+  save(i, k) { const fresh = !pageAt(i) || (!inkAt(i) && k.length > 0); putInk(i, k); if (fresh) clearHistory(); },        // undoing the typing must not take away a page the pen made
+  opened(on, i) { pwa.hold(on); if (on) return say(""); store.flush(); sync(); drawTabs(); buttons(); lookAt(i); book.pan = panAim = i % 2; draw(); },
 });
 initTabs({ page: () => pageInView(), pan: panTo, say, save: setTabs, synced: () => !!pwa.connected(),
   goto,
@@ -581,16 +582,19 @@ function settings(id) {
     list = isNew ? [...list, rec] : list.map((x) => (x.id === id ? rec : x));
     store.saveNotebook(rec); shutSheet();
     if (!inHand) { desk(isNew ? rec.id : ""); if (isNew && broad()) takeDown(rec.id); return; }
-    pages.nb = rec; dress(rec); stamp(); desk();
+    const grew = isLarge(rec) && !isLarge(cur); pages.nb = rec; dress(rec); stamp(); desk(); sync();
+    if (grew && broad() && (want.pile || want.col) && innerWidth < 1300) say("Na folha grande a letra fica pequena com as colunas abertas.", 9000, "esconder as colunas", () => { if (want.col) showCol(""); setPile(0); });
     if (cover(rec.cover) !== book.color) whenIdle(async () => { try { await loadArt(cover(rec.cover)); } catch { say("Essa capa não carregou."); } });
   };
   main.onclick = finish; back.onclick = shutSheet;
   sheet.addEventListener("away", () => { if (!isNew && !sheet.hidden) finish(); }, { once: true });
   inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); finish(); } };
   go.append(main, back);
+  const had = n.pages.some(Boolean), hint = make("p", "fine", had ? "Vale para as páginas novas. As já escritas ficam como estão, para o texto não sair de perto das fotos e dos traços." : "Cabe o dobro de texto, com a letra menor em relação à folha."); hint.hidden = !had && !isLarge(n);
   slip.append(make("h2", "", isNew ? "Um caderno novo" : "Este caderno"), row,
     choices("capa", Object.entries(COVERS).map(([k, v]) => [k, v[1]]), () => cover(n.cover), (v) => { n.cover = v; touch(); fetchArt(v).catch(() => {}); }, (b, v, t) => { b.style.setProperty("--c", COVERS[v][0]); b.title = "capa " + t; b.setAttribute("aria-label", "Capa " + t); }),
-    choices("folha", Object.entries(RULES), () => n.rule, (v) => { n.rule = v; dirty = true; }),
+    choices("folha", Object.entries(RULES), () => ruled(n), (v) => { n.rule = v + (isLarge(n) ? "-g" : ""); dirty = true; }),
+    choices("tamanho", [["", "normal"], ["-g", "grande"]], () => (isLarge(n) ? "-g" : ""), (v) => { n.rule = ruled(n) + v; dirty = true; hint.hidden = !v && !had; }), hint,
     letterRow());
   slip.append(go);
   if (!isNew && alive().length > 1) {                       // the same as holding and carrying it, for the keyboard and for who prefers a button
@@ -604,6 +608,7 @@ function settings(id) {
     const extra = make("div", "extra go"), btn = (t, cls, fn) => { const b = make("button", cls, t); b.type = "button"; b.onclick = fn; return b; };
     if (inHand) {
       extra.append(btn(`arrancar a página ${page + 1}`, "quiet", () => { shutSheet(); tearPage(page); }),
+        ...(canGrow(page) ? [btn(`passar a página ${page + 1} para a folha grande`, "quiet", () => { shutSheet(); growPage(page); })] : []),
         btn(`pôr folha em branco antes da ${page + 1}`, "quiet", () => { shutSheet(); slipPage(page); }));
     }
     extra.append(btn("baixar uma cópia", "quiet", () => exportBook(n.id)), btn("jogar fora", "danger", async () => {
@@ -733,7 +738,7 @@ else watchLibrary(), store.watchOrder((ids) => {
   for (const n of list) if (store.isPending("cadernos/" + n.id) && !next.some((x) => x.id === n.id) && !rows.some((r) => r.id === n.id)) next.push(n);
   list = next.sort(byPlace);
   if (JSON.stringify(list) === was && tiles.children.length) return;
-  if (now) { const n = find(now.id); if (n && !store.isPending("cadernos/" + n.id) && (n.pages.join() !== pages.nb.pages.join() || (n.mark ?? null) !== (pages.nb.mark ?? null) || JSON.stringify(n.tabs || []) !== JSON.stringify(pages.nb.tabs || []))) whenIdle(() => { if (now?.id === n.id) { pages.nb = n; sync(); buttons(); drawTabs(); draw(); } }); }
+  if (now) { const n = find(now.id); if (n && !store.isPending("cadernos/" + n.id) && (["name", "font", "rule"].some((k) => n[k] !== pages.nb[k]) || n.pages.join() !== pages.nb.pages.join() || (n.mark ?? null) !== (pages.nb.mark ?? null) || JSON.stringify(n.tabs || []) !== JSON.stringify(pages.nb.tabs || []))) whenIdle(() => { if (now?.id === n.id) { pages.nb = n; dress(n); stamp(); sync(); buttons(); drawTabs(); draw(); } }); }
   if (book.state !== "moving" && !inAir && !carry) desk();
   const warm = [...new Set(alive().map((n) => cover(n.cover)))];
   (window.requestIdleCallback || setTimeout)(async () => { for (const c of warm) await fetchArt(c).catch(() => {}); warmSpin().catch(() => {}); });

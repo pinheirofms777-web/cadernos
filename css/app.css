@@ -270,7 +270,7 @@ body.bar-side #fmt button { height: 36px; min-width: 36px; padding: 0 7px; }
 .slip h2 { font-weight: 400; font-size: 32px; line-height: 1.05; color: #9c2f28; margin: 0 0 14px; }
 .slip p { margin: 0 0 12px; }
 .slip .row { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; }
-.slip .row > span:first-child, .slip .row > label { color: #9c2f28; width: 54px; flex: none; }
+.slip .row > span:first-child, .slip .row > label { color: #9c2f28; width: 68px; flex: none; }
 .slip .row:has(.sw) { align-items: center; }
 .slip .vals { display: flex; flex-wrap: wrap; gap: 2px 14px; min-width: 0; align-items: center; }
 .slip input { flex: 1; min-width: 0; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dashed rgba(29, 36, 64, .45); border-radius: 0; outline: none; padding: 4px 0; user-select: text; -webkit-user-select: text; }
@@ -670,3 +670,8 @@ body.only-read :is(#tailHit, #ribHit) { pointer-events: none; } body.only-read .
 .rtape button { border: 0; background: none; color: inherit; min-height: 44px; font-size: 15px; } .rtape button:first-child { flex: 1; min-width: 0; padding: 6px 10px; text-align: left; } .rtape b { display: block; font-weight: 400; overflow-wrap: anywhere; } .rtape small { opacity: .6; font-size: 12.5px; }
 .rtape .quiet { flex: none; padding: 0 8px; opacity: .65; font-size: 13.5px; } .rtape .x { width: 40px; font-size: 20px; } #rdPanel .rtape input { height: 44px; margin: 0; }
 #rdChip #rdHome { padding: 0 10px; border-right: 1px solid rgba(233, 226, 207, .2); white-space: nowrap; }
+
+/* the large sheet: the same paper, its lines and letters at 74% of the size, so twice as much fits. --U is the book's own measure */
+.thumb { --U: 1.8px; }
+.page.large { --u: calc(var(--U) * .74); } .page.large.left { border-radius: calc(var(--U) * 2.4) 0 0 calc(var(--U) * 2.4); } .page.large.right { border-radius: 0 calc(var(--U) * 2.4) calc(var(--U) * 2.4) 0; } .leafp .page.large { border-radius: 0; }
+.page.large .doc { height: calc(var(--u) * 64.4); } .page.large :is(.pic, .flag) { --u: var(--U); }

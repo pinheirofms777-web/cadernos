@@ -4,7 +4,7 @@
 //   cadernos-img/<name>   the pictures, one file each
 //   cadernos-tinta/<page id>.json   { v: { nb, k: [stroke] } | null, ts }   the handwriting, one file per page
 // Two devices that wrote on the same page while apart both keep what they wrote: the older version becomes a page at the end.
-export const VER = "v22";
+export const VER = "v23";
 const FILE = "cadernos-data.json", IMGS = "cadernos-img/", INKS = "cadernos-tinta", BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const rec = new Map(), base = new Map(), img = new Map(), url = new Map();        // base: path -> the ts the repository had when we last looked
 const gone = new Set(), subs = new Set();
@@ -116,7 +116,7 @@ async function merge(remote) {
   for (const [path, l, r] of torn) {
     const win = r.ts > l.ts ? r : l, lose = win === r ? l : r;
     if (path.startsWith("folhas/") && full(lose.v) && (!win.v || !within(lose.v, win.v))) {
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (path.endsWith("-g") ? "-g" : "");
       await keep("folhas/" + id, { v: { ...lose.v, cont: null, u: Date.now() }, ts: Date.now() }); add(lose.v.nb, id);
     }
   }

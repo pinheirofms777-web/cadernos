@@ -5,7 +5,7 @@ import { $, make, ui } from "./util.js";
 
 const HLS=['#5B8CFF','#3FC7A6','#F2A34B','#F06A8A','#B07CF2'];
 const ICM='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-9 9H5v-6z"/></svg>',ICU='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
-const IW=1000,IH=1545,ILS=66.7;                              /* a folha do caderno; ILS = distância entre as linhas dela */
+const IW=1000,IH=1545;let ILS=66.7,ILO=42.9;                              /* a folha do caderno; ILS = distância entre as linhas dela */
 export const INKDEV=(()=>{try{if(localStorage.getItem('cad.inkon')==='1')return true}catch(e){}const u=navigator.userAgent;return/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)})();
 const IPC=['','#5B8CFF','#E5484D','#2F9E62','#E8900C','#8E6CEF'],IPN=['Tinta','Azul','Vermelho','Verde','Laranja','Roxo'],IHW=[16,24,34];
 const IPY={f:{n:'Tinteiro',w:[1.5,2.5,3.9]},b:{n:'Esferográfica',w:[1.3,2.1,3.2]},r:{n:'Pincel',w:[2.2,3.6,5.6]}};
@@ -70,9 +70,9 @@ function izDrag(el,f,end){el.addEventListener('pointerdown',e=>{e.preventDefault
 function izBind(){const zc=document.getElementById('izc');if(zc&&!zc._pz){zc._pz=1;let Q=null;const dd=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);zc.addEventListener('touchstart',e=>{if(e.touches.length===2&&e.touches[0].touchType!=='stylus'&&e.touches[1].touchType!=='stylus')Q={d:dd(e.touches),w:IZ.W}},{passive:false});zc.addEventListener('touchmove',e=>{if(!Q||e.touches.length<2)return;e.preventDefault();IZ.W=Math.max(110,Math.min(700,Q.w*Q.d/dd(e.touches)));izGeo();izClamp();izPaint();ivReq()},{passive:false});zc.addEventListener('touchend',e=>{if(Q&&e.touches.length<2){Q=null;izSave()}})}
   const gb=document.querySelector('.izg');if(gb&&!gb._b){gb._b=1;izDrag(gb,(e,st)=>{if(!st){gb.classList.add('on');const v=document.getElementById('ivp'),zw=document.getElementById('izw'),mx=v&&zw?IV.h-140-(zw.offsetHeight-IZ.H):IZ.H;return{y:e.clientY,h:IZ.H,mx:Math.max(IZMH,mx)}}IZ.H=Math.round(Math.max(IZMH,Math.min(st.mx,st.h-(e.clientY-st.y))));izGeo();izClamp();izPaint();const zw=document.getElementById('izw');IV.ph=zw?zw.offsetHeight:0;if(!IZ.lr)IZ.lr=requestAnimationFrame(()=>{IZ.lr=0;ivClamp();ivShow();ivReq()})},()=>{gb.classList.remove('on');izSave();ivClamp();ivShow();ivReq()})}}
 function izGeo(){const c=document.getElementById('izc');if(c&&c.clientWidth){IZ.Z=c.clientWidth/IZ.W;IZ.RH=IZ.H/IZ.Z}return c}
-function izInit(i){izGeo();const ri=i!=null?i:0;IK.zr={i:ri,x:IZ.LM,y:Math.max(0,3*ILS+42.9-IZ.RH*.72)}}
+function izInit(i){izGeo();const ri=i!=null?i:0;IK.zr={i:ri,x:IZ.LM,y:Math.max(0,3*ILS+ILO-IZ.RH*.72)}}
 function izClamp(){const z=IK.zr;if(!z)return;if(z.x<0)z.x=0;if(z.x>IW-IZ.W)z.x=IW-IZ.W;if(z.y<0)z.y=0;if(z.y>IH-IZ.RH)z.y=IH-IZ.RH}
-function izNL(dir){const z=IK.zr;z.x=IZ.LM;z.y+=ILS*(dir||1);if(z.y>IH-IZ.RH&&IK.pages[z.i+1]){z.i++;z.y=Math.max(0,3*ILS+42.9-IZ.RH*.72)}izClamp();ivShow()}
+function izNL(dir){const z=IK.zr;z.x=IZ.LM;z.y+=ILS*(dir||1);if(z.y>IH-IZ.RH&&IK.pages[z.i+1]){z.i++;z.y=Math.max(0,3*ILS+ILO-IZ.RH*.72)}izClamp();ivShow()}
 function izAdv(k){const z=IK.zr,o=[z.i,z.x,z.y];let mx=-1e9;k.pts.forEach(p=>{if(p[0]>mx)mx=p[0]});if(mx>z.x+IZ.W*.72){if(z.x+IZ.W>=IW-8)izNL(1);else{z.x+=IZ.W*.5;if(z.x+IZ.W>IW)z.x=IW-IZ.W}}izPaint();if(o[0]!==z.i||o[1]!==z.x||o[2]!==z.y){ivReq();ivShow()}}
 
 function izPaint(){const c=izGeo();if(!c||!IK.zr)return;const D=Math.min(devicePixelRatio||1,3),w=c.clientWidth,h=IZ.H,Z=IZ.Z,z=IK.zr,o=document.getElementById('izo');
@@ -174,7 +174,7 @@ function ivTouch(e){if(e.cancelable)e.preventDefault();const ts=[...e.targetTouc
   cancelAnimationFrame(IVI);IVP.clear();
   if(!IVG||IVG.ids!==ts.map(p=>p.id).join(','))ivGStart(ts);else ivGMove(ts)}
 function ivGEnd(e){const g=IVG;IVG=null;if(!g)return;
-  if(g.n===1&&!g.mv&&performance.now()-g.t0<350&&IK.zw&&IK.zr&&INKDEV){const q=ivHit(g.ex,g.ey,g.r);if(q){IK.zr={i:q.i,x:q.x-IZ.W*.1,y:Math.round((q.y-42.9)/ILS)*ILS+42.9-IZ.RH*.72};izClamp();izPaint();ivReq()}}
+  if(g.n===1&&!g.mv&&performance.now()-g.t0<350&&IK.zw&&IK.zr&&INKDEV){const q=ivHit(g.ex,g.ey,g.r);if(q){IK.zr={i:q.i,x:q.x-IZ.W*.1,y:Math.round((q.y-ILO)/ILS)*ILS+ILO-IZ.RH*.72};izClamp();izPaint();ivReq()}}
   else if(e.type!=='touchcancel'&&e.type!=='pointercancel'&&g.n===1&&Math.hypot(g.vx,g.vy)>.25)ivInertia(g.vx,g.vy);
   ivSave();if(IVF.blur||(IVF.dc&&IVF.dc.s!==IV.s))ivReq()}
 function ivInertia(vx,vy){cancelAnimationFrame(IVI);let t=performance.now();const step=()=>{const n=performance.now(),dt=n-t;t=n;IV.x-=vx*dt/IV.s;IV.y-=vy*dt/IV.s;ivClamp();ivNow();const f=Math.pow(.995,dt);vx*=f;vy*=f;if(Math.hypot(vx,vy)>.02)IVI=requestAnimationFrame(step)};IVI=requestAnimationFrame(step)}
@@ -366,7 +366,8 @@ function build() {
   nav.append(go(-1), make("span", "", "pág. " + (at + 1)), go(1)); top.append(done, tb, nav);
   v.innerHTML = '<div class="ivu"><div id="ivl" class="leafp"></div></div><canvas id="ivc"></canvas><canvas id="ivo"></canvas><div class="ivst" id="nst">' + inkHint() + "</div>" + (IK.zw ? izHtml() : "");
   box.replaceChildren(top, v);
-  for (const e of box.querySelectorAll(".leafp")) { const c = leaf.cloneNode(true); c.querySelectorAll(".ink, .flag").forEach((x) => x.remove()); c.querySelectorAll("[contenteditable]").forEach((x) => x.removeAttribute("contenteditable")); c.inert = true; e.dataset.rule = api.rule(); e.style.setProperty("--u", U + "px"); e.style.setProperty("--hand", api.hand()); e.append(c); }
+  for (const e of box.querySelectorAll(".leafp")) { const c = leaf.cloneNode(true); c.querySelectorAll(".ink, .flag").forEach((x) => x.remove()); c.querySelectorAll("[contenteditable]").forEach((x) => x.removeAttribute("contenteditable")); c.inert = true; e.dataset.rule = api.rule(); e.style.setProperty("--U", U + "px"); e.style.setProperty("--u", U + "px"); e.style.setProperty("--hand", api.hand()); e.append(c); }
+  { const k = leaf.classList.contains("large") ? 0.74 : 1; ILS = 66.7 * k; ILO = 42.9 * k; }      // the lines of a large sheet lie closer
   HROW = null; inkBind(); eye.disconnect(); eye.observe(v);
 }
 function step(d) { if (IKD || !api.has(at + d)) return; at += d; leaf = api.leaf(at); inkOpen(api.read(at)); IV.id = ""; IK.id = at; build(); }

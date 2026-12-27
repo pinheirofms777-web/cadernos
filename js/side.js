@@ -2,7 +2,7 @@
 // notebook and its sticky tabs, then the book. Pile and column can each be put away, to write with the whole screen.
 import { $, make, lerp, easeInOutCubic, tween, prefs, broad } from "./util.js";
 import { book, draw, columns } from "./book.js";
-import { pages, pageAt, inkAt, textOf, filled, lastFilled, clean, picEl } from "./pages.js";
+import { pages, pageAt, idAt, large, inkAt, textOf, filled, lastFilled, clean, picEl } from "./pages.js";
 import { drawInk } from "./ink.js";
 import { TINT } from "./tabs.js";
 
@@ -36,9 +36,9 @@ const rows = new Map();                                       // page index -> i
 const eye = new IntersectionObserver((es) => { for (const e of es) { e.target._seen = e.isIntersecting; if (e.isIntersecting) thumb(e.target); } }, { root: rowsEl, rootMargin: "300px" });
 function thumb(r) {
   const i = r._i, p = pageAt(i), k = inkAt(i), t = r.firstChild;
-  if (r._p === p && r._k === k && r._id === pages.nb.id) return;
-  r._p = p; r._k = k; r._id = pages.nb.id;
-  const pg = make("div", "page " + (i % 2 ? "right" : "left")), doc = make("div", "doc"); doc.append(clean(p?.html)); pg.append(doc);
+  const big = large(idAt(i)); if (r._p === p && r._k === k && r._id === pages.nb.id && r._big === big) return;
+  r._big = big; r._p = p; r._k = k; r._id = pages.nb.id;
+  const pg = make("div", "page " + (i % 2 ? "right" : "left") + (large(idAt(i)) ? " large" : "")), doc = make("div", "doc"); doc.append(clean(p?.html)); pg.append(doc);
   if (p?.pics?.length) { const b = make("div", "pics"); b.append(...p.pics.map(picEl)); pg.append(b); }
   if (k) { const c = make("canvas", "ink"); pg.append(c); drawInk(c, k.k, 220); }
   for (const im of pg.querySelectorAll(".pic img")) small(im);

@@ -1,7 +1,7 @@
 // Writing on the open notebook: text, its look, pictures, undo, and what happens when a page is full.
 import { $, make, tween, wait, clamp, lerp, easeInOutCubic, easeOutBack, ui, phone, coarse, topGap } from "./util.js";
 import { book, draw, geometry, BAR } from "./book.js";
-import { pages, slots, pageAt, idAt, elAt, sync, show, filled, textOf, picEl, clean, markSpread, ribbon } from "./pages.js";
+import { pages, slots, pageAt, idAt, large, inkAt, elAt, sync, show, filled, textOf, picEl, clean, markSpread, ribbon } from "./pages.js";
 import { flipTo, whenIdle, turning, settled, onLand } from "./turn.js";
 import { toggle, follow } from "./zoom.js";
 import { saveNotebook, savePage, saveInk, dropPage, newId, keepPicture, srcOf } from "./store.js";
@@ -65,11 +65,12 @@ export function setMark(i) {
   if ((pages.nb.mark ?? null) !== m) setList(pages.nb.pages, { mark: m });
   ribbon(); buttons();
 }
+const newPage = () => newId() + (large("") ? "-g" : "");
 function pageFor(i) {                                       // a real page at this place, made on its first mark
   if (pageAt(i)) return pageAt(i);
   const list = [...pages.nb.pages];
   while (list.length <= i) list.push("");
-  const p = { id: list[i] || newId(), nb: pages.nb.id, html: "", pics: [], at: new Date().toISOString(), cont: false };
+  const p = { id: list[i] || newPage(), nb: pages.nb.id, html: "", pics: [], at: new Date().toISOString(), cont: false };
   list[i] = p.id;
   pages.map.set(p.id, p);
   setList(list);
@@ -246,7 +247,7 @@ function fit(i, depth = 0) {
   const holder = make("div"); holder.append(rest);
   const next = pageAt(i + 1), id = idAt(i);
   if (filled(next) && next.cont !== id) {                   // the next page is about something else: a new one goes in between
-    const list = [...pages.nb.pages], p = { id: newId(), nb: pages.nb.id, html: "", pics: [], at: new Date().toISOString(), cont: id };
+    const list = [...pages.nb.pages], p = { id: newPage(), nb: pages.nb.id, html: "", pics: [], at: new Date().toISOString(), cont: id };
     list.splice(i + 1, 0, p.id);
     pages.map.set(p.id, p); setList(list, shifted(i + 1, 1)); api.stuck();
   }
@@ -623,6 +624,16 @@ field.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "E
 addEventListener("keydown", (e) => { if (Z && e.key === "Escape") { e.stopImmediatePropagation(); zoomOut(false); } }, true);
 
 // ---------------------------------------------------------------- tearing out or slipping in a page
+// A page already written goes over to a large sheet. Only when it holds nothing but typing: pictures and handwriting have
+// their place beside the words, and would be left behind when these move up.
+export const canGrow = (i) => { const p = pageAt(i); return !!p && !large(p.id) && !!textOf(p.html) && !p.pics?.length && !inkAt(i); };
+export async function growPage(i) {
+  if (!canGrow(i)) return; await settled(); activeDoc()?.blur(); remember("page");
+  const was = pageAt(i), list = [...pages.nb.pages], p = { ...was, id: newId() + "-g" }, next = pageAt(i + 1);
+  list[i] = p.id; pages.map.set(p.id, p); savePage(p); setList(list); pages.map.delete(was.id); dropPage(was.id);
+  if (next?.cont === was.id) put(i + 1, { cont: p.id });
+  sync(); api.say(`Página ${i + 1} na folha grande.`, 7000, "desfazer", () => travel(undo, redo));
+}
 export async function tearPage(i) {
   await settled();
   remember("page");

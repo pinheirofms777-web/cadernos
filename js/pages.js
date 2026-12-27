@@ -18,6 +18,7 @@ const holder = $("pre");
 const built = new Map();                              // "spread:side" -> element
 
 export const idAt = (i) => pages.nb?.pages[i] || "";
+export const large = (id) => (id ? id.endsWith("-g") : /-g$/.test(pages.nb?.rule || ""));      // a blank page is what the next one written on will be
 export const pageAt = (i) => pages.map.get(idAt(i)) || null;
 const bare = document.createElement("template");
 export const textOf = (html) => { bare.innerHTML = html || ""; return bare.content.textContent.replace(/\u200b/g, "").trim(); };
@@ -66,7 +67,9 @@ export function picEl(p) {
   if (p.cap) e.append(make("div", "cap", p.cap));
   return e;
 }
+const size = (el) => el.classList.toggle("large", large(idAt(+el.dataset.i)));
 function fill(el, p) {
+  size(el);
   const doc = el.querySelector(".doc"), was = el._p;
   if (!was || was.html !== p?.html) if (doc.innerHTML !== (p?.html || "")) doc.replaceChildren(clean(p?.html));
   if (!was || was.pics !== p?.pics) el.querySelector(".pics").replaceChildren(...(p?.pics || []).map(picEl));
@@ -130,7 +133,7 @@ export const stash = (el) => { if (el) holder.append(el); };
 
 // Bring every built page up to date with its record, touching only what differs. Never while a page is in the air.
 export function sync({ keep = null } = {}) {
-  for (const el of built.values()) { const p = pageAt(+el.dataset.i); if (el !== keep && el._p !== p) fill(el, p); else if ((el._ink || null) !== inkAt(+el.dataset.i)) { written(el); mark(el, p); } }
+  for (const el of built.values()) { size(el); const p = pageAt(+el.dataset.i); if (el !== keep && el._p !== p) fill(el, p); else if ((el._ink || null) !== inkAt(+el.dataset.i)) { written(el); mark(el, p); } }
   for (const s of slots) if (s.firstElementChild) mark(s.firstElementChild, s.firstElementChild._p);
   ribbon();
 }

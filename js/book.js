@@ -185,7 +185,7 @@ export function draw() {
   fs.transform = book.live || `translate(${g.slide0 * (1 - q.f)}px, ${-q.arc}px)`;
   fs.opacity = q.flat; fs.visibility = q.flat > 0 ? "visible" : "hidden";
   fs.setProperty("--dx", g.dx + "px");
-  fs.setProperty("--u", g.W / 100 + "px");                      // everything on the pages is sized in these
+  fs.setProperty("--U", g.W / 100 + "px"); fs.setProperty("--u", g.W / 100 + "px");                      // everything on the pages is sized in these
   el.leaf.style.transform = `rotateY(${-180 * q.f}deg)`;
   el.leaf.style.setProperty("--shade", (1 - Math.sin(Math.PI * q.f) * 0.3).toFixed(3));
   el.tailShut.style.opacity = 1 - clamp(q.f / 0.22);
