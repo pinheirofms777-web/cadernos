@@ -4,11 +4,12 @@ import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geome
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
-import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
+import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, clip, quote, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
 import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
 import { want, lay, lanes, setPile, setCol, paintPages, initSide } from "./side.js";
+import * as reader from "./reader.js";
 import * as pwa from "./pwa.js";
 import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk } from "./ink.js";
 import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
@@ -235,7 +236,7 @@ addEventListener("resize", () => {
   if (book.state === "shut") { if (!inAir) desk(); } else if (book.state === "open") { desk(); place(); draw(); }
 });
 // The caret must never scroll the desk or a page out of place: only these three lists scroll.
-document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "faces", "notes", "pagelist"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
+document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "faces", "notes", "pagelist", "rdView", "rdList"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- a phone shows one page at a time
@@ -306,7 +307,7 @@ function attach(n, saved) {                                  // the book in hand
 // ---------------------------------------------------------------- the notebooks at hand: a tab each, above the tools
 const MOST = 5, strip = $("abas");
 let hands = prefs.get("abas", []);                            // [{ id, t: when it was last looked at }], this device only
-const atHand = () => hands.filter((h) => { const n = find(h.id); return n && !n.trash; });
+const atHand = () => hands.filter((h) => { if (books.has(h.id)) return true; const n = find(h.id); return n && !n.trash; });
 function keep(id) {
   const h = hands.find((x) => x.id === id), t = Date.now(); if (h) h.t = t; else hands.push({ id, t });
   if (atHand().length > MOST) { const old = atHand().reduce((a, b) => (a.t < b.t ? a : b)); hands = hands.filter((x) => x !== old); }
@@ -316,17 +317,93 @@ function drawHands() {
   const l = atHand(), on = l.length > 1, was = ui.tabs || 0; ui.tabs = on ? 44 : 0; strip.hidden = !on;
   document.documentElement.style.setProperty("--ab", ui.tabs + "px");
   strip.replaceChildren(...(on ? l : []).map(({ id }) => {
-    const n = find(id), e = make("div", "aba" + (now?.id === id ? " on" : "")), b = make("button", "go", n.name), x = make("button", "x", "×");
+    const bk = books.get(id); if (bk) {
+      const e = make("div", "aba livro" + (reader.shown() && reader.reading() === id ? " on" : "")), b = make("button", "go", bk.name), x = make("button", "x", "×"); b.type = x.type = "button"; b.title = bk.name; if (e.classList.contains("on")) b.setAttribute("aria-current", "true");
+      b.onclick = () => openBook(id); x.setAttribute("aria-label", `Tirar ${bk.name} das abas`); x.onclick = () => letGoOf(id); e.append(b, x); return e;
+    }
+    const n = find(id), e = make("div", "aba" + (now?.id === id && !covered() ? " on" : "")), b = make("button", "go", n.name), x = make("button", "x", "×");
     e.style.setProperty("--c", { black: "#5b5f6b", navy: "#4a66ab", red: "#b3463d", green: "#4d8a66", tan: "#b98350" }[cover(n.cover)]);
-    b.type = x.type = "button"; b.title = n.name; if (now?.id === id) b.setAttribute("aria-current", "true"); b.onclick = () => jump(id);
+    b.type = x.type = "button"; b.title = n.name; if (e.classList.contains("on")) b.setAttribute("aria-current", "true"); b.onclick = () => toNotebook(id);
     x.setAttribute("aria-label", `Tirar ${n.name} das abas`); x.onclick = () => letGoOf(id); e.append(b, x); return e;
   }));
   if (was !== ui.tabs && book.state === "open") draw();
 }
 async function letGoOf(id) {
   const l = atHand(), i = l.findIndex((h) => h.id === id);
-  if (now?.id === id) { const next = l[i + 1] || l[i - 1]; if (!next || !(await jump(next.id))) return; }
+  if (books.has(id)) { if (reader.reading() === id) shutBookView(); }
+  else if (now?.id === id) { const near = l.filter((h) => !books.has(h.id)), j = near.findIndex((h) => h.id === id), next = near[j + 1] || near[j - 1]; if (!next || !(await jump(next.id))) return; }
   hands = hands.filter((h) => h.id !== id); prefs.set("abas", hands); drawHands();
+}
+// ---------------------------------------------------------------- the books in PDF: a tab each too, over the notebook or beside it
+let books = new Map();
+const covered = () => reader.shown() && !reader.split();
+function seat() {                                            // how much of the screen the book has: all of it, or a half beside the notebook
+  const half = reader.shown() && prefs.get("lado", false) && reader.canSplit() && (!!now || ui.rd > 0), rd = half ? Math.round(innerWidth / 2) : 0, was = ui.rd, st = document.body.classList;
+  ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); st.toggle("reading", reader.shown()); st.toggle("beside", half);
+  if (was !== rd) { ui.seating = true; dispatchEvent(new Event("resize")); ui.seating = false; if (!rd && broad() && now) paintPages(); }
+  drawHands(); reader.relay();
+}
+async function openBook(id) {
+  const bk = books.get(id); if (!bk || (ui.modal && sheet.hidden) || opening || swapping) return;
+  if (!sheet.hidden) shutSheet(); activeDoc()?.blur(); pick(null); toggleFormat(false); if (notesOpen() && !broad()) openNotes(false, pageInView() % 2);
+  keep(id); prefs.set("lendo", id); const p = reader.open(bk); seat(); await p;
+}
+function shutBookView() { reader.close(); prefs.set("lendo", ""); seat(); }
+function hideBook() { say(""); if (reader.split()) { shutBookView(); return; } reader.hide(); prefs.set("lendo", ""); seat(); }
+async function toNotebook(id) {
+  if (!covered()) return jump(id);
+  hideBook(); if (now?.id === id) return; if (book.state === "shut") return openNotebook(id); return jump(id);
+}
+const target = () => ({ i: pageInView(), name: pages.nb?.name });
+const noteReady = () => { if (inking()) { say("Toque em “pronto” na escrita à mão antes de colar algo do livro.", 5000); return false; } if (now && book.state === "open" && pages.ready) return true; say("Abra um caderno primeiro: o trecho vai para a página em que ele estiver.", 6000); return false; };
+const landed = (i, what) => say(`${what} na página ${i + 1} de “${pages.nb.name}”.`, 6000, covered() ? "ver" : "", () => { hideBook(); });
+reader.initReader({ say, back: () => (reader.split() ? shutBookView() : hideBook()), has: () => !!now, ready: noteReady,
+  split() { if (!now) return say("Abra um caderno primeiro, para ficar ao lado do livro."); prefs.set("lado", !reader.split()); seat(); },
+  quote(t, src) { if (!noteReady()) return false; const i = quote(t, src, target().i); if (i < 0) return false; landed(i, "Trecho colado"); return true; },
+  async clip(f, cap) { const i = await clip(f, cap, target().i); if (i < 0) say("Não consegui colar o recorte. Tente de novo."); else landed(i, "Recorte colado"); },
+  fetch: (bk) => fetchBook(bk) });
+addEventListener("resize", () => { if (!ui.seating && reader.shown()) seat(); });
+function fetchBook(as = null) {                              // the picker of files; as: a book known here whose file is not
+  const f = make("input"); f.type = "file"; f.accept = "application/pdf,.pdf"; f.multiple = !as; f.hidden = true; document.body.append(f);
+  f.onchange = async () => {
+    const all = [...f.files]; f.remove(); let last = null; if (!all.length) return;
+    for (const [k, x] of all.entries()) { say(`Guardando ${all.length > 1 ? `${k + 1} de ${all.length}: ` : ""}“${x.name}”…`, 0); const r = await reader.bring(x, (id) => books.get(id), as, (k) => say(`Guardando “${x.name}”… ${Math.round(k * 100)}%`, 0)); if (r.bad) { say(r.bad, 9000); last = null; break; } last = r.rec; books.set(last.id, last); }
+    if (!last) return; say(""); if (!sheet.hidden) shutSheet(); if (all.length > 1) return library(); if (reader.reading() === last.id) reader.close(); openBook(last.id);
+  };
+  f.oncancel = () => f.remove(); f.click();
+}
+async function library() {
+  if (ui.modal) return; ui.modal++; const slip = make("div", "slip books"), btn = (t, cls, fn) => { const b = make("button", cls, t); b.type = "button"; b.onclick = fn; return b; };
+  sheetIn.replaceChildren(slip); sheet.hidden = false; sheet.scrollTop = 0;
+  const paint = async () => {
+    const has = await reader.here().catch(() => new Set()), all = [...books.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")); if (!slip.isConnected) return;
+    slip.replaceChildren(make("h2", "", "Livros"), ...(all.length ? all.map((bk) => {
+      const r = make("div", "bk"), go = btn("", "bgo", () => openBook(bk.id)), im = make("img"), w = make("span"), more = btn("opções", "quiet", () => options(bk, r, has.has(bk.id))), at = prefs.get("lido." + bk.id, null); im.alt = ""; if (/^data:image\//.test(bk.th || "")) im.src = bk.th;
+      w.append(make("b", "", bk.name), make("small", "", !has.has(bk.id) ? "falta o arquivo neste aparelho" : at ? `página ${at.p + 1} de ${bk.n}` : `${bk.n} páginas`)); go.append(im, w); r.append(go, more); return r;
+    }) : [make("p", "", "Traga seus livros em PDF para ler aqui, ao lado dos cadernos.")]), make("p", "fine", "O arquivo fica só neste aparelho: traga o mesmo PDF em cada um. A página em que você parou e as marcas passam sozinhas de um para o outro."));
+    const g = make("div", "go"); g.append(btn("trazer um PDF", "main", () => fetchBook()), btn("fechar", "quiet", shutSheet)); slip.append(g);
+  };
+  const options = (bk, r, has) => {
+    const f = make("input"), g = make("div", "go"); f.value = bk.name; f.maxLength = 90; f.setAttribute("aria-label", "Nome do livro");
+    const done = () => { const v = f.value.trim(); if (v && v !== bk.name) { const n = { ...bk, name: v }; books.set(bk.id, n); store.saveBook(n); reader.rename(n); drawHands(); } paint(); };
+    f.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") done(); if (e.key === "Escape") paint(); };
+    const sure = (text, yes, fn) => { g.replaceChildren(make("b", "", text), btn(yes, "danger", async () => { try { await fn(); } catch { say("Não consegui agora. Tente de novo."); } drawHands(); paint(); }), btn("não", "quiet", paint)); };
+    g.append(btn("pronto", "quiet", done), has ? btn("tirar o arquivo daqui", "quiet", () => sure("Tirar só o arquivo deste aparelho? As marcas ficam.", "sim, tirar", async () => { if (reader.reading() === bk.id) shutBookView(); await reader.dropFile(bk.id); })) : btn("trazer o arquivo", "quiet", () => fetchBook(bk)),
+      btn("apagar o livro", "danger", () => sure("Apagar o livro e todas as marcas dele, em todos os aparelhos? O PDF original não é tocado.", "sim, apagar", async () => { if (reader.reading() === bk.id) shutBookView(); await reader.dropFile(bk.id); books.delete(bk.id); await store.destroyBook(bk.id); })));
+    r.classList.add("edit"); r.replaceChildren(f, g); f.focus();
+  };
+  await paint();
+}
+$("booksOpen").onclick = library;
+function watchLibrary() {
+  let first = true;
+  store.watchBooks((rows) => {
+    const was = JSON.stringify([...books.values()]), next = new Map(rows.filter((b) => b.name).map((b) => [b.id, store.isPending("livros/" + b.id) && books.has(b.id) ? books.get(b.id) : b]));
+    for (const [id, b] of books) if (!next.has(id)) { if (store.isPending("livros/" + id)) next.set(id, b); else if (!first) { if (reader.reading() === id) shutBookView(); reader.dropFile(id).catch(() => {}); } }      // thrown away on another device
+    books = next; for (const b of books.values()) reader.rename(b); $("booksOpen").hidden = false;
+    if (first) { first = false; const id = prefs.get("lendo", ""); if (books.has(id)) setTimeout(() => openBook(id), 50); }
+    if (JSON.stringify([...books.values()]) !== was) drawHands();
+  });
 }
 async function jump(id) {                                     // the open book is another one at once, at the page it was left
   if (book.state !== "open" || ui.modal || opening || swapping || grabbed || now?.id === id || !find(id)) return false;
@@ -606,19 +683,19 @@ async function exportBook(id) {
 }
 
 // ---------------------------------------------------------------- start
-initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol(want.col === "pages" ? "" : "pages"), settings: () => settings(now?.id), stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
+initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol(want.col === "pages" ? "" : "pages"), settings: () => settings(now?.id), books: library, stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
 // On a wide screen a book is always open, so a new version waits for a minute without a touch; it reopens at the same page.
 let touched = -60000; for (const n of ["pointerdown", "keydown", "wheel"]) addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
 window.__cad = { book, pages, ui, turn: turnDebug, store, goCaret, pose(v) { book.t = v; book.state = v >= 1 ? "open" : v > 0 ? "moving" : "shut"; draw(); }, get list() { return list; } };
-if (!window.__localDb) pwa.install(() => !ui.modal && !inAir && !carry && !opening && !swapping && (book.state === "shut" || (broad() && book.state === "open" && !activeDoc() && !inking() && performance.now() - touched > 60000)));
+if (!window.__localDb) pwa.install(() => !ui.modal && !inAir && !carry && !opening && !swapping && ((book.state === "shut" && !reader.shown()) || (document.hidden && reader.shown() && !activeDoc()) || (!reader.shown() && broad() && book.state === "open" && !activeDoc() && !inking() && performance.now() - touched > 60000)));
 await metaReady;
 document.fonts?.ready.then(() => { if (book.state === "shut") desk(); });
 say("Trazendo seus cadernos…", 0);
 const late = setTimeout(() => say("Está demorando para achar seus cadernos. Confira a conexão.", 0), 10000);
 if (!(await store.start())) { clearTimeout(late); say("Este navegador não deixa guardar os cadernos. Saia do modo privado e abra de novo.", 0); }
-else store.watchOrder((ids) => {
+else watchLibrary(), store.watchOrder((ids) => {
   if (ids.join() === order.join()) return;
   order = ids; const was = list.map((n) => n.id).join(); list = [...list].sort(byPlace);
   if (list.map((n) => n.id).join() !== was && book.state !== "moving" && !inAir && !carry) desk();

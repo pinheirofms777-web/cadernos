@@ -383,6 +383,7 @@ const TOOLS = [
   ["redo", "refazer", "Refazer", '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>', () => travel(redo, undo)],
   ["mark", "marcar", "Marcar esta página com a fita", '<path d="M8 3.5h8v16l-4-3.6-4 3.6z"/>', () => { activeDoc()?.blur(); pick(null); api.ribbon(); }],
   ["tabs", "post-its", "Post-its: colar e ver todos", '<path d="M4 4h11v16H4z"/><path d="M15 6.5h5.5v4H15zM15 13.5h4v4h-4z"/>', () => { pick(null); api.tabs(); }],
+  ["shelf", "livros", "Livros em PDF", '<path d="M4.5 4h4v16h-4zM8.5 6h4v14h-4zM13.6 6.6l3.9-1 3.6 13.9-3.9 1z"/>', () => api.books()],
   ["book", "caderno", "Nome, capa, folha e páginas", '<rect x="5" y="3.5" width="14" height="17" rx="1.8"/><path d="M15.2 3.5v17M8 8h4"/>', () => api.settings()],
 ];
 export function buttons() {
@@ -435,6 +436,30 @@ const input = $("pics");
 let forPage = 0;
 function choose() { if (!pages.ready) return; forPage = pageInView(); input.value = ""; input.click(); }
 input.addEventListener("change", () => { const f = [...input.files].filter((x) => x.type.startsWith("image/")); if (f.length) addPictures(f, forPage); });
+// From the book being read: a clipping, or some of its words, put where there is room from page i on. Nobody is looking at the
+// notebook just then, so it never lies over what is already there. Gives back the page it went to.
+const bookPage = (j) => { if (j >> 1 !== pages.spread) show(j >> 1); if (phone()) api.pan(j % 2, 1); lookAt(j); };
+const nextFree = (i) => { let j = i + 1; while (filled(pageAt(j))) j++; return j; };
+const foot = (i) => {                                       // how far down page i is taken, as a part of its height
+  const d = docOf(i), pr = d.closest(".page").getBoundingClientRect(), r = document.createRange(), m = geometry().right; r.selectNodeContents(d);
+  const t = textOf(d.innerHTML) ? (Math.max(...lines(r).map((q) => q.bottom)) - pr.top) / pr.height : (d.getBoundingClientRect().top - pr.top) / pr.height;
+  return Math.max(t, ...(pageAt(i)?.pics || []).map((p) => p.y + p.w / p.k / (m.h / m.w) + (p.cap ? 0.05 : 0.01)));
+};
+export async function clip(file, cap, i) {
+  if (!pages.ready || book.state !== "open") return -1;
+  const nb = pages.nb.id, got = await keepPicture(file); if (pages.nb?.id !== nb || book.state !== "open") return -1;
+  await settled(); activeDoc()?.blur(); bookPage(i);
+  const m = geometry().right, ratio = m.h / m.w, tall = (w) => w / got.k / ratio; let w = 0.8; if (tall(w) > 0.6) w = 0.6 * got.k * ratio;
+  let y = foot(i) + 0.03; if (y + tall(w) > 0.9) { i = nextFree(i); bookPage(i); y = foot(i) + 0.03; }
+  const p = { id: newId(), src: got.src, k: +got.k.toFixed(4), x: +((1 - w) / 2).toFixed(4), y: +y.toFixed(4), w: +w.toFixed(4), r: 0, cap: cap.slice(0, 200), tape: 0 };
+  remember("pic"); put(i, { pics: [...(pageAt(i)?.pics || []), p] }); sync(); return i;
+}
+export function quote(text, src, i) {
+  if (!pages.ready || turning() || book.state !== "open") return -1;
+  bookPage(i); if (foot(i) > 0.86 || (pageAt(i)?.pics || []).some((p) => p.y > 0.12)) { i = nextFree(i); bookPage(i); }
+  const d = docOf(i), a = make("div", "", `“${text}”`), b = make("div"), f = make("font", "", src); f.size = 1; b.append(f);
+  remember("look"); if (textOf(d.innerHTML)) d.append(make("div")), d.lastChild.append(make("br")); d.append(a, b); d.append(make("div")); d.lastChild.append(make("br")); typed(d); return i;
+}
 async function addPictures(files, i) {
   if (!pages.ready) return;
   const nb = pages.nb.id;

@@ -3,6 +3,9 @@ import { openHere, urlOf } from "./pwa.js";
 //   cadernos/<id>  { name, cover, font, rule, pages: [page id or ""], created, trash }
 //   folhas/<id>    { nb, html, pics: [{ id, src, x, y, w, r, k, cap, tape }], at, cont, u }
 //   tinta/<page id> { nb, k: [stroke] }   what was written by hand on that page (ink.js); apart, for it is heavy and changes at another pace
+//   livros/<id>    { name, n, size, th, created }   a book in PDF: what is said of it; the file itself stays on each device (reader.js)
+//   leitura/<id>   { p, y }   where the reading of it stopped
+//   marcas/<id>    { b, p, r: [[x, y, w, h]], t, c }   a stretch marked in the book b, in parts of page p
 //   mesa/ordem     { ids }   the notebooks in the order they lie; apart from them, so moving one never touches what is written in it
 // Pictures are uploads; a page only holds their ids. An edit is first noted in this browser (the outbox) and
 // leaves it once the database has it, so closing the page mid-word loses nothing.
@@ -105,6 +108,20 @@ export async function destroyNotebook(n) {                  // for good: the pag
   }
   for (const r of await readInk(n.id)) await db.doc("tinta/" + r.id).delete();
   push("cadernos/" + n.id, null, 0);
+}
+
+// ---------------------------------------------------------------- the books
+const BK = ["name", "n", "size", "th", "created"], MK = ["b", "p", "r", "t", "c"];
+export const saveBook = (b) => push("livros/" + b.id, { ...pick(b, BK), u: (b.u = Date.now()) }, 300);
+export const watchBooks = (fn) => db.collection("livros").onSnapshot((s) => fn(rows(s), !s.metadata?.fromCache));
+export const savePlace = (id, p) => push("leitura/" + id, p, 0);
+export const readPlace = async (id) => { const s = await db.doc("leitura/" + id).get(); return s.exists ? s.data() : null; };
+export const saveMark = (m) => push("marcas/" + m.id, { ...pick(m, MK), u: Date.now() }, 200);
+export const dropMark = (id) => push("marcas/" + id, null, 0);
+export const watchMarks = (b, fn) => db.collection("marcas").where("b", "==", b).onSnapshot((s) => { if (![...pending.keys()].some((p) => p.startsWith("marcas/"))) fn(rows(s)); });
+export async function destroyBook(id) {
+  for (const m of rows(await db.collection("marcas").where("b", "==", id).get())) push("marcas/" + m.id, null, 0);
+  push("leitura/" + id, null, 0); push("livros/" + id, null, 0);
 }
 
 // ---------------------------------------------------------------- pictures

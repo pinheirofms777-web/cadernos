@@ -3,13 +3,14 @@ export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2);
-export const ui = { modal: 0 };        // something is over the diary (zoom, add animation, a dialog): pages stay put
+export const ui = { modal: 0, rd: 0 };        // something is over the diary (zoom, add animation, a dialog): pages stay put
 export const sineInOut = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 export const frame = () => new Promise((r) => requestAnimationFrame(r));
 // Under 700px wide the diary is laid out for a phone: one page at a time.
-export const phone = () => innerWidth < 700;
+// With a book of the shelf beside it (ui.rd, the width that one takes) the notebook has the width of a phone, and is laid out as on one.
+export const phone = () => innerWidth < 700 || ui.rd > 0;
 // A computer or an iPad on its side: the pile and the pages stay beside the book.
-export const broad = () => innerWidth >= 820 && innerWidth > innerHeight && prefs.get("broad", true);
+export const broad = () => innerWidth >= 820 && innerWidth > innerHeight && !ui.rd && prefs.get("broad", true);
 export const deviceWord = () => (phone() || matchMedia("(pointer: coarse)").matches ? "device" : "computer");
 export const coarse = () => matchMedia("(pointer: coarse)").matches;
 // What the system keeps of the top of the page (css --top): nothing is laid out there.
