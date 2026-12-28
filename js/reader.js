@@ -210,6 +210,40 @@ function commit() {
 }
 export function zoom(k) { if (!R?.ready) return; const mx = view.clientWidth / 2, my = view.clientHeight / 2; begin(mx, my); live(k, mx, my); commit(); }
 
+// ---------------------------------------------------------------- the titles printed on a page, in the order they are read
+const STRONG = /bold|cmbx|sfbx|medi(um)?($|[-_ ,])|black|heavy|semib|demi|(^|[-_ ,])(bd|blk|hv)\b/i, SLANT = /ital|obliq/i, CAPTION = /^(figuras?|fig\.|tabelas?|quadros?|table|figure|box|fonte)\s*[\d.:]/i;
+async function titles(me, i) {
+  const page = await me.doc.getPage(i + 1), v = page.getViewport({ scale: 1 }), { items } = await page.getTextContent(); await page.getOperatorList();    // the second brings the real names of the fonts
+  const face = (f) => { try { return page.commonObjs.has(f) ? page.commonObjs.get(f)?.name || "" : ""; } catch { return ""; } }, lines = [], bulk = new Map(); let l = null;
+  for (const it of items) {
+    if (it.str === undefined) continue; const t = it.transform, z = Math.hypot(t[2], t[3]);
+    if (it.str.trim() && Math.abs(t[1]) < 0.01 && z) {
+      const [x, y] = v.convertToViewportPoint(t[4], t[5]), k = it.fontName + "|" + Math.round(z * 2) / 2, n = it.str.trim().length; bulk.set(k, (bulk.get(k) || 0) + n);
+      if (l && Math.abs(y - l.y) < l.z * 0.35 && x - l.x1 < l.z * 2.5 && x > l.x0) { if (x - l.x1 > l.z * 0.12 && !/\s$/.test(l.t)) l.t += " "; l.t += it.str; l.x1 = x + it.width; l.f.set(it.fontName, (l.f.get(it.fontName) || 0) + n); l.z = Math.max(l.z, z); }
+      else lines.push((l = { t: it.str, x0: x, x1: x + it.width, y, z, f: new Map([[it.fontName, n]]) }));
+    } else if (l && it.str && !/\s$/.test(l.t)) l.t += " ";
+  }
+  if (!me.cards.has(i)) page.cleanup();
+  const most = [...bulk].sort((a, b) => b[1] - a[1])[0]; if (!most) return []; const [bf, bz0] = most[0].split("|"), bz = +bz0, bodyStrong = STRONG.test(face(bf)), out = []; let last = null;
+  for (const q of lines) {
+    const fs = [...q.f.keys()], t = q.t.replace(/\s+/g, " ").trim(), letters = (t.match(/\p{L}/gu) || []).length, edge = q.y < v.height * 0.075 || q.y > v.height * 0.945, big = q.z >= bz * 1.15, own = !q.f.has(bf);
+    const bold = !bodyStrong && fs.every((f) => STRONG.test(face(f))), caps = own && t === t.toUpperCase() && letters > 5, odd = own && fs.every((f) => !face(f)) && q.z >= bz * 0.98;
+    const ok = letters >= 3 && q.z >= bz * 0.93 && (big || bold || caps || odd) && !(edge && q.z < bz * 1.5) && !(fs.every((f) => SLANT.test(face(f))) && !big && !bold);
+    if (!ok) { last = null; continue; }
+    if (last && Math.abs(last.z - q.z) < 0.6 && fs.some((f) => last.f.has(f)) && q.y > last.y && q.y - last.y < q.z * 1.9 && q.x0 < last.x1 && last.x0 < q.x1) { last.s = /\p{L}-$/u.test(last.s) && /^\p{Ll}/u.test(t) ? last.s.slice(0, -1) + t : last.s + " " + t; last.y = q.y; last.x1 = Math.max(last.x1, q.x1); continue; }
+    out.push((last = { s: t, y: q.y, z: q.z, f: q.f, x0: q.x0, x1: q.x1 }));
+  }
+  return [...new Set(out.map((o) => o.s.normalize("NFKC").replace(/[\s:]+$/, "")).filter((s) => /^[\p{Lu}\p{N}“"(]|^\p{Ll}?[A-Z\p{Script=Greek}]/u.test(s) && s.length <= 160 && !CAPTION.test(s) && !/[.;,]$/.test(s)))];
+}
+// What the page is about: its last title or, when it has none, the last one before it.
+async function titleOf(me, i) {
+  for (let k = i; k >= 0 && k > i - 16 && R === me; k--) { const t = (await titles(me, k)).at(-1); if (t) return t; }
+  const o = (me.toc ||= await me.doc.getOutline().catch(() => null)) || []; let best = "";
+  for (const x of o) { try { const d = typeof x.dest === "string" ? await me.doc.getDestination(x.dest) : x.dest, n = typeof d?.[0] === "number" ? d[0] : await me.doc.getPageIndex(d[0]); if (n <= i) best = String(x.title || "").replace(/\s+/g, " ").trim(); } catch { /* leads nowhere */ } }
+  return best;
+}
+const fit = (t) => (t.length > 120 ? t.slice(0, 119).replace(/\s+\S*$/, "") + "…" : t);
+
 // ---------------------------------------------------------------- ribbons: pages to come back to
 const tapeAt = (i) => R?.tapes.find((f) => f.p === i);
 function lightTape() { const b = $("rd-tape"), on = !!tapeAt(R.at); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.lastChild.textContent = on ? "marcada" : "marcar"; b.title = on ? "Tirar a fita desta página" : "Marcar esta página com uma fita"; b.setAttribute("aria-label", b.title); }
@@ -217,17 +251,25 @@ function ribbons() { for (const [i, c] of R.cards) c.el.classList.toggle("taped"
 function tape(i = R.at) {
   const f = tapeAt(i);
   if (f) { R.tapes = R.tapes.filter((x) => x !== f); store.dropTape(f); api.say(`Fita tirada da página ${pageName(i)}.`, 5000, "desfazer", () => { if (R?.id !== f.b || tapeAt(i)) return; R.tapes.push(f); store.saveTape(f); ribbons(); }); }
-  else { const n = { b: R.id, p: i, t: "" }; R.tapes.push(n); store.saveTape(n); api.say(`Página ${pageName(i)} marcada. Ela fica no topo do sumário.`, 3000); }
+  else {
+    const me = R, n = { b: R.id, p: i, t: "" }, name = pageName(i); R.tapes.push(n); store.saveTape(n); api.say(`Página ${name} marcada. Ela fica no topo do sumário.`, 3000);
+    titleOf(me, i).catch((e) => { console.warn(e); return ""; }).then((t) => {
+      const f = R === me && tapeAt(i); if (!t || !f || f.t || me.naming === i) return; f.t = fit(t); store.saveTape(f); ribbons();
+      api.say(`Página ${name} marcada: “${f.t}”.`, 6000, "mudar", () => { if (R !== me || !tapeAt(i)) return; me.name = i; if (panel.dataset.m !== "toc") open2("toc"); else toc(); });
+    });
+  }
   ribbons();
 }
 function tapeRows() {
   const fs = [...R.tapes].sort((a, b) => a.p - b.p); if (!fs.length) return [make("p", "", "Nenhuma página marcada. Toque em “marcar” para guardar a página em que você está.")];
   return fs.map((f) => {
-    const r = make("div", "rtape" + (f.p === R.at ? " here" : "")), go1 = btn("", () => jump(f.p, 0)), name = btn("nome", () => {
-      const i = make("input"); i.value = f.t || ""; i.maxLength = 60; i.placeholder = "nome desta página"; i.setAttribute("aria-label", "Nome da página " + pageName(f.p)); let done = false;
-      const keep = (v) => { if (done) return; done = true; if (v !== null && v !== (f.t || "")) { f.t = v; store.saveTape(f); } i.remove(); if (panel.dataset.m === "toc") toc(); };
-      i.onkeydown = (e) => { if (e.key === "Enter") keep(i.value.trim()); }; i.onblur = () => keep(i.value.trim()); r.replaceChildren(i); i.focus();
-    }, "quiet", "Dar um nome à página " + pageName(f.p)), off = btn("×", () => tape(f.p), "quiet x", "Tirar a fita da página " + pageName(f.p));
+    const r = make("div", "rtape" + (f.p === R.at ? " here" : "")), go1 = btn("", () => jump(f.p, 0)), rename = () => {
+      const me = R, i = make("input"), more = make("div", "rsug"); i.value = f.t || ""; i.maxLength = 120; i.placeholder = "nome desta página"; i.setAttribute("aria-label", "Nome da página " + pageName(f.p)); me.naming = f.p; let done = false;
+      const keep = (v) => { if (done) return; done = true; if (me.naming === f.p) me.naming = -1; if (v !== (f.t || "")) { f.t = v; store.saveTape(f); } i.remove(); if (R === me && panel.dataset.m === "toc") toc(); };
+      i.onkeydown = (e) => { if (e.key === "Enter") keep(i.value.trim()); }; i.onblur = () => keep(i.value.trim()); r.classList.add("naming"); r.replaceChildren(i, more); i.focus();
+      titles(me, f.p).then(async (ts) => { if (!ts.length) { const t = await titleOf(me, f.p); if (t) ts = [t]; } if (done) return; more.replaceChildren(...ts.slice(-8).map((t) => { const b = btn(t, () => keep(fit(t))); for (const n of ["pointerdown", "mousedown"]) b.addEventListener(n, (e) => e.preventDefault()); return b; })); }).catch(() => {});
+    }, name = btn("nome", rename, "quiet", "Dar um nome à página " + pageName(f.p)), off = btn("×", () => tape(f.p), "quiet x", "Tirar a fita da página " + pageName(f.p));
+    if (R.name === f.p) { R.name = -1; setTimeout(() => { if (r.isConnected) { rename(); r.scrollIntoView({ block: "nearest" }); } }); }
     go1.append(make("b", "", f.t || "Página " + pageName(f.p))); if (f.t) go1.append(make("small", "", "p. " + pageName(f.p))); r.append(go1, name, off); return r;
   });
 }
