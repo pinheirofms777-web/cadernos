@@ -4,7 +4,7 @@
 // dir = +1 turns the right page forward, -1 turns the left page back.
 // The grabbed point on the free edge starts at C = (w, gy) and is now at P. The crease is the
 // perpendicular bisector of CP; the part of the page on C's side has folded over.
-import { $, clamp, ui, phone } from "./util.js";
+import { $, clamp, ui, phone, soonest } from "./util.js";
 import { book, geometry } from "./book.js";
 import { pages, slots, pageEl, stash, tidy, spreadCount, markSpread } from "./pages.js";
 
@@ -143,7 +143,7 @@ function start(dir, gy, mode, to) {
     flatEl.dataset.rib = side ? "l" : "r";                                  // the other half stays where it lies
   } else if (T.rib) flatEl.dataset.rib = "-";
   render();
-  requestAnimationFrame(tick);
+  soonest(tick);
   return T;
 }
 
@@ -211,11 +211,16 @@ function tick(now) {
   if (!T) return;
   const dt = Math.min(0.033, Math.max(0, (now - T.last) / 1000));
   T.last = now;
-  if (step(dt)) { end(T.over); return; }
-  render();
-  requestAnimationFrame(tick);
+  try {
+    if (step(dt)) { end(T.over); return; }
+    render();
+  } catch (e) { reportError(e); if (T) land(); return; }
+  soonest(tick);
 }
 
+// Out of the ordinary: the page in the air is laid down at once.
+export function land() { press = null; if (!T) return; queue.length = 0; try { end(T.over); } catch (e) { reportError(e); T = null; layer.classList.remove("on"); flatEl.classList.remove("turning-r", "turning-l"); delete flatEl.dataset.rib; } }
+export const airborne = () => (T ? T.mode : "");
 function release(vu = 0, vv = 0) {
   if (!T) return;
   const cap = 9 * T.m.w, sp = Math.hypot(vu, vv);

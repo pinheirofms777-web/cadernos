@@ -1,9 +1,10 @@
 // Cadernos. A desk with notebooks on it; one can be picked up, opened and written in, then put back in its place.
+import * as guard from "./guard.js";      // first: it has to hear of every finger before the others
 import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone, topGap, broad } from "./util.js";
 import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, columns, open, close } from "./book.js";
 import * as store from "./store.js";
 import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean, textOf } from "./pages.js";
-import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
+import { whenIdle, settled, flip, flipTo, turning, airborne, land, onStep, onClose, debug as turnDebug } from "./turn.js";
 import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, clip, quote, canGrow, growPage, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
 import { initSpin, pickUp, warmSpin, spinning } from "./spin.js";
@@ -12,7 +13,7 @@ import { want, lay, lanes, setPile, setCol, setSide, paintPages, initSide } from
 import * as reader from "./reader.js";
 import * as pwa from "./pwa.js";
 import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk, inkFonts } from "./ink.js";
-import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
+import { initRibbon, layRibbon, tuckRibbon, ribbonLive, dropIt } from "./ribbon.js";
 
 const COVERS = { black: ["#17181b", "preta"], navy: ["#16264f", "azul"], red: ["#8c1f1a", "vermelha"], green: ["#1b4a34", "verde"], tan: ["#a9713c", "couro"] };
 const RULES = { dots: "pontos", lines: "linhas", grid: "quadriculado", plain: "lisa" };
@@ -727,6 +728,10 @@ async function exportBook(id) {
 initEdit({ close: () => (broad() ? setPile(!want.pile) : closeNotebook()), col: () => showCol((ui.rd ? ui.side : want.col === "pages") ? "" : "pages"), settings: () => settings(now?.id), books: library, read: () => readOnly(!ui.read), stuck: () => drawTabs(), tabs: () => { if (broad() && notesOpen()) showCol(""); else if (broad()) showCol("tabs"); else openNotes(); }, ink: openInk, lettering() { if (notesOpen() && !broad()) openNotes(false, pageInView() % 2); }, ribbon: () => (markSpread() === pages.spread ? tuckRibbon() : layRibbon()), pan: (v) => panTo(v), say,
   changed: (nb) => { list = list.map((x) => (x.id === nb.id ? nb : x)); } });
 const byAge = (a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : a.id < b.id ? -1 : 1);
+const device = prefs.get("aparelho", "") || (() => { const d = (/iPhone/.test(navigator.userAgent) ? "iphone" : INKDEV || /iPad/.test(navigator.userAgent) ? "ipad" : "mac") + "-" + Math.random().toString(36).slice(2, 7); prefs.set("aparelho", d); return d; })();
+guard.watch({ ver: pwa.VER, spin: spinning, keep: (l) => store.saveLog(device, l),
+  stuck: () => (guard.held() ? "" : ribbonLive() ? "fita" : ["hand", "free", "wheel"].includes(airborne()) ? "folha" : document.body.classList.contains("sliding") ? "divisoria" : ""),
+  free() { dropIt(); land(); if (document.body.classList.contains("sliding")) { document.body.classList.remove("sliding"); reader.slide(false); seat(); } if (book.state === "open") { sync(); draw(); } buttons(); } });
 // On a wide screen a book is always open, so a new version waits for a minute without a touch; it reopens at the same page.
 let touched = -60000; for (const n of ["pointerdown", "keydown", "wheel"]) addEventListener(n, () => { touched = performance.now(); }, { capture: true, passive: true });
 if (prefs.get("ler", false)) readOnly(true, true);

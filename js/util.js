@@ -6,6 +6,8 @@ export const easeOutBack = (t) => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(
 export const ui = { modal: 0, rd: 0, side: "", read: false };       // read: the notebooks are only being read, nothing in them changes
 // modal: something is over the diary (zoom, add animation, a dialog): pages stay put
 export const sineInOut = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+// The next picture, or a quarter of a second if the system draws none: an animation always comes to its end.
+export function soonest(fn) { let done = false; const go = () => { if (done) return; done = true; clearTimeout(k); cancelAnimationFrame(r); fn(performance.now()); }, r = requestAnimationFrame(go), k = setTimeout(go, 250); return () => { done = true; clearTimeout(k); cancelAnimationFrame(r); }; }
 export const frame = () => new Promise((r) => requestAnimationFrame(r));
 // Under 700px wide the diary is laid out for a phone: one page at a time.
 // With a book of the shelf beside it (ui.rd, the width that one takes) the notebook has the width of a phone, and is laid out as on one.
@@ -35,8 +37,8 @@ export function tween(ms, fn) {
     const t0 = performance.now();
     const step = () => {
       const k = clamp((performance.now() - t0) / ms);
-      fn(k);
-      if (k < 1) requestAnimationFrame(step); else done();
+      try { fn(k); } catch (e) { reportError(e); }              // one bad picture must not stop the rest
+      if (k < 1) soonest(step); else done();
     };
     step();
   });

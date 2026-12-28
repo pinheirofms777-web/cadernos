@@ -119,6 +119,7 @@ export const saveBook = (b) => push("livros/" + b.id, { ...pick(b, BK), u: (b.u 
 export const watchBooks = (fn) => db.collection("livros").onSnapshot((s) => fn(rows(s), !s.metadata?.fromCache));
 export const savePlace = (id, p) => push("leitura/" + id, p, 0);
 export const readPlace = async (id) => { const s = await db.doc("leitura/" + id).get(); return s.exists ? s.data() : null; };
+export const saveLog = (id, l) => push("diario/" + id, { l, u: Date.now() }, 5000);      // what went wrong on this device: see js/guard.js
 export const saveMark = (m) => push("marcas/" + m.id, { ...pick(m, MK), u: Date.now() }, 200);
 export const dropMark = (id) => push("marcas/" + id, null, 0);
 export const watchMarks = (b, fn) => db.collection("marcas").where("b", "==", b).onSnapshot((s) => { if (![...pending.keys()].some((p) => p.startsWith("marcas/"))) fn(rows(s)); });

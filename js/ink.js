@@ -1,7 +1,7 @@
 // Writing by hand on a page, with the Pencil on an iPad: pen, highlighter, eraser, lasso, zoom and a window to write large in.
 // The engine is Eco's (its versions 61 to 80), brought here with its comments; what is this app's own is at the end.
 // Strokes lie in units of the page: 1000 across, 1545 down. Each is one short text (inkEnc), so both apps read the same ink.
-import { $, make, ui } from "./util.js";
+import { $, make, ui, soonest } from "./util.js";
 
 const HLS=['#5B8CFF','#3FC7A6','#F2A34B','#F06A8A','#B07CF2'];
 const ICM='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6-9 9H5v-6z"/></svg>',ICU='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
@@ -113,8 +113,8 @@ const IVF={full:1,dr:[],dc:null,snap:null,ms:0,st:0,blur:0};
 function ivReq(){IVF.full=1;ivSched()}
 function ivCam(){ivSched()}
 function ivDirty(i,b){if(!b)return;IVF.dr.push([i,b[0],b[1],b[2],b[3]]);ivSched()}
-function ivSched(){if(!IVR)IVR=requestAnimationFrame(()=>{IVR=0;ivFrame()})}
-function ivNow(){if(IVR){cancelAnimationFrame(IVR);IVR=0}ivFrame()}
+function ivSched(){if(!IVR){IVR=soonest(()=>{IVR=0;ivFrame()})}}
+function ivNow(){if(IVR){IVR();IVR=0}ivFrame()}
 function ivDraw(){IVF.full=1;ivNow()}
 function inkPaint(){ivReq()}function inkRepaintAll(){ivReq()}
 function ivD(){return Math.min(devicePixelRatio||1,3)}

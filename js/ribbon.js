@@ -2,7 +2,7 @@
 // shows below the book: pull that up and the ribbon peels out from between the pages, and laid down it marks this one.
 // While it moves it is a strip of cloth in 3D (points held apart by its length, gravity, the page as a floor), seen by the
 // same eye as the book. At rest it is the photographed ribbon again. Lengths are in widths of the flat book's picture.
-import { $, clamp, lerp, easeInOutCubic, sineInOut, ui, phone } from "./util.js";
+import { $, clamp, lerp, easeInOutCubic, sineInOut, ui, phone, soonest } from "./util.js";
 import { book, geometry } from "./book.js";
 import { pages, markSpread } from "./pages.js";
 import { turning, settled } from "./turn.js";
@@ -61,6 +61,7 @@ function join(a, b, len, stiff, onlyShort) {
 function size() {
   const r = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
   if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";      // beside a book the desk is narrower than the window: the picture must not be squeezed into it
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
 }
 function paint(alpha = 1) {
@@ -141,26 +142,30 @@ function begin(marked) {
   document.activeElement?.blur?.();
   paint(); canvas.hidden = false; flat.classList.add("rib-live");
   if (phone()) api.pan(0.5, 320);                             // the gutter comes to the middle, so the whole ribbon is in sight
-  requestAnimationFrame(tick);
+  soonest(tick);
   return L;
 }
 function tick(now) {
   if (!L) return;
   const dt = clamp((now - L.t) / 1000, 0, 0.034); L.t = now;
-  L.run?.(now, dt);
-  if (!L) return;
-  const n = Math.max(1, Math.round(dt / 0.0042));
-  for (let i = 0; i < n; i++) step(0.0042);
-  paint();
-  requestAnimationFrame(tick);
+  try {
+    L.run?.(now, dt);
+    if (!L) return;
+    const n = Math.max(1, Math.round(dt / 0.0042));
+    for (let i = 0; i < n; i++) step(0.0042);
+    paint();
+  } catch (e) { reportError(e); if (L) dropIt(); return; }
+  soonest(tick);
 }
+// Whatever goes wrong, the ribbon goes back to where it was and the notebook is free again.
+export function dropIt() { const l = L; press = null; L = null; canvas.hidden = true; flat.classList.remove("rib-live"); if (!l) return; ui.modal = Math.max(0, ui.modal - 1); api.mark(undefined); l.done?.(); }
 async function finish(marked) {
   const l = L; L = null;
   P = REST.map((q) => ({ ...q })); const front = marked ? 0 : TAIL;
   api.mark(marked ? (l.marked ? undefined : l.page) : l.off ? null : undefined);       // undefined: as it was
   flat.classList.remove("rib-live");
   const t0 = performance.now();
-  await new Promise((ok) => { const fade = () => { const k = clamp((performance.now() - t0) / 170); if (!L) { L = { front }; paint(1 - k); L = null; } k < 1 ? requestAnimationFrame(fade) : ok(); }; fade(); });
+  await new Promise((ok) => { const fade = () => { const k = clamp((performance.now() - t0) / 170); if (!L) { L = { front }; try { paint(1 - k); } finally { L = null; } } k < 1 ? soonest(fade) : ok(); }; fade(); });
   canvas.hidden = true;
   ui.modal--;
   if (phone()) api.pan(l.page % 2, 420);
@@ -233,6 +238,7 @@ function move(e) {
   if (!press || e.pointerId !== press.id) return;
   press.cx = e.clientX; press.cy = e.clientY;
   if (press.live || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+  if (L || ui.modal || turning() || book.state !== "open") { press = null; return; }     // something else began meanwhile
   const q = spot({ clientX: press.x, clientY: press.y });
   press.live = true;
   begin(press.here);
