@@ -164,7 +164,9 @@ function ivGMove(ps){const g=IVG;if(!g)return;ps=ps||[...IVP.values()];const r=g
   if(g.n>1&&ps.length>1&&g.d>20){const d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);IV.z=Math.max(IZMIN,Math.min(IZMAX,g.z*d/g.d));IV.s=ivFit()*IV.z}
   IV.x=g.dx-cx/IV.s;IV.y=g.dy-cy/IV.s;const t=performance.now(),dt=Math.max(1,t-g.t);g.vx=.8*((cx-g.lx)/dt)+.2*g.vx;g.vy=.8*((cy-g.ly)/dt)+.2*g.vy;g.lx=cx;g.ly=cy;g.ex=cx+r.left;g.ey=cy+r.top;g.t=t;ivClamp();ivCam()}
 /* v76: dedos pelos eventos de toque (lista completa e confiável a cada evento); um dedo "preso" não deixa mais a pinça enlouquecer */
-function ivTouch(e){if(e.cancelable)e.preventDefault();const ts=[...e.targetTouches].filter(t=>t.touchType!=='stylus').map(t=>({x:t.clientX,y:t.clientY,id:t.identifier}));
+/* um traço cujo fim o sistema engoliu não prende mais a página: o seguinte, ou um dedo depois de um tempo parado, solta */
+function ivFree(){const d=IKD;IKD=null;if(d&&d.raf)cancelAnimationFrame(d.raf);if(d&&d.l&&d.l!=='d'&&d.mv&&ISEL)ISEL.ks.forEach((k,j)=>{k.pts=d.orig[j]});if(d&&d.e&&(d.del.length||d.cut)){if(d.cut)IK.undo.push({i:d.i,pgs:[d.pg0,IK.pages[d.i].slice()]});else IK.undo.push({i:d.i,del:d.del});IK.redo=[];inkSave();inkTbRef()}['ivo','izo'].forEach(id=>{const o=document.getElementById(id);if(o){const g=o.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,o.width,o.height)}});ivReq()}
+function ivTouch(e){if(e.cancelable)e.preventDefault();if(e.type==='touchstart'&&IKD&&!IKD.touch&&performance.now()-(IKD.tm||(IKD.tm=performance.now()))>4000)ivFree();const ts=[...e.targetTouches].filter(t=>t.touchType!=='stylus').map(t=>({x:t.clientX,y:t.clientY,id:t.identifier}));
   if(IKD&&IKD.zb)return;
   if(IKD&&!IKD.touch&&ts.length)return;
   const draw=IK.f&&INKDEV&&!IK.zw;
@@ -174,11 +176,12 @@ function ivTouch(e){if(e.cancelable)e.preventDefault();const ts=[...e.targetTouc
   cancelAnimationFrame(IVI);IVP.clear();
   if(!IVG||IVG.ids!==ts.map(p=>p.id).join(','))ivGStart(ts);else ivGMove(ts)}
 function ivGEnd(e){const g=IVG;IVG=null;if(!g)return;
-  if(g.n===1&&!g.mv&&performance.now()-g.t0<350&&IK.zw&&IK.zr&&INKDEV){const q=ivHit(g.ex,g.ey,g.r);if(q){IK.zr={i:q.i,x:q.x-IZ.W*.1,y:Math.round((q.y-ILO)/ILS)*ILS+ILO-IZ.RH*.72};izClamp();izPaint();ivReq()}}
+  if(g.n===1&&!g.mv&&performance.now()-g.t0<350&&IK.t==='l'&&!IK.zw&&!TX&&INKDEV&&e.type!=='touchcancel'){const q=ivHit(g.ex,g.ey,g.r),k=q&&txAt(q.i,q.x,q.y);if(k){ISEL={i:q.i,ks:[k]};document.querySelector('#ivp .isb')?.remove();ivReq();ivNow()}else inkSelClear()}
+  else if(g.n===1&&!g.mv&&performance.now()-g.t0<350&&IK.zw&&IK.zr&&INKDEV){const q=ivHit(g.ex,g.ey,g.r);if(q){IK.zr={i:q.i,x:q.x-IZ.W*.1,y:Math.round((q.y-ILO)/ILS)*ILS+ILO-IZ.RH*.72};izClamp();izPaint();ivReq()}}
   else if(e.type!=='touchcancel'&&e.type!=='pointercancel'&&g.n===1&&Math.hypot(g.vx,g.vy)>.25)ivInertia(g.vx,g.vy);
   ivSave();if(IVF.blur||(IVF.dc&&IVF.dc.s!==IV.s))ivReq()}
 function ivInertia(vx,vy){cancelAnimationFrame(IVI);let t=performance.now();const step=()=>{const n=performance.now(),dt=n-t;t=n;IV.x-=vx*dt/IV.s;IV.y-=vy*dt/IV.s;ivClamp();ivNow();const f=Math.pow(.995,dt);vx*=f;vy*=f;if(Math.hypot(vx,vy)>.02)IVI=requestAnimationFrame(step)};IVI=requestAnimationFrame(step)}
-function ivDown(e){if(TX&&e.pointerType!=='touch'){e.preventDefault();return}const c=e.currentTarget,r=c.getBoundingClientRect(),tch=e.pointerType==='touch';
+function ivDown(e){if(TX&&e.pointerType!=='touch'){e.preventDefault();return}if(IKD&&!IKD.touch&&e.pointerType!=='touch'&&!IVP.size)ivFree();const c=e.currentTarget,r=c.getBoundingClientRect(),tch=e.pointerType==='touch';
   if(tch&&IKD&&!IKD.touch)return;
   const q=ivHit(e.clientX,e.clientY,r);
   if(INKDEV&&IK.zw&&IK.zr&&q&&q.i===IK.zr.i&&!IKD&&(!tch||!IVG)){const z=IK.zr,hd=Math.hypot(q.x-(z.x+IZ.W),q.y-(z.y+IZ.RH))*IV.s<26,inb=q.x>=z.x&&q.x<=z.x+IZ.W&&q.y>=z.y&&q.y<=z.y+IZ.RH;
@@ -211,7 +214,7 @@ function inkLassoMove(d,p){if(d.l==='d'){d.pts.push(p);const o=document.getEleme
   const dx=p[0]-d.p0[0],dy=p[1]-d.p0[1],b=d.bb;let f=1;if(d.l==='s')f=Math.max(.15,Math.min(8,Math.max((b[2]+dx-b[0])/(b[2]-b[0]),(b[3]+dy-b[1])/(b[3]-b[1]))));
   ISEL.ks.forEach((k,j)=>{k.pts=d.orig[j].map(q=>d.l==='m'?[q[0]+dx,q[1]+dy,q[2]]:[b[0]+(q[0]-b[0])*f,b[1]+(q[1]-b[1])*f,q[2]])});d.mv=1;ivReq()}
 function inkLassoUp(d){const o=document.getElementById('ivo');if(o)o.getContext('2d').clearRect(0,0,o.width,o.height);
-  if(d.l==='d'){const poly=d.pts,q0=poly[0],tx=poly.every(q=>Math.hypot(q[0]-q0[0],q[1]-q0[1])*IV.s<10)&&IK.pages[d.i].slice().reverse().find(k=>{const b=k.t==='t'&&inkBBox(k);return b&&q0[0]>=b[0]&&q0[0]<=b[2]&&q0[1]>=b[1]&&q0[1]<=b[3]});if(tx){ISEL={i:d.i,ks:[tx]};ivReq();ivNow();return}if(poly.length<4){inkSelClear();return}const ks=IK.pages[d.i].filter(k=>{let n=0;k.pts.forEach(q=>{if(inkPip(q,poly))n++});return n>=Math.max(1,k.pts.length*.5)});
+  if(d.l==='d'){const poly=d.pts,q0=poly[0],tx=poly.every(q=>Math.hypot(q[0]-q0[0],q[1]-q0[1])*IV.s<10)&&txAt(d.i,q0[0],q0[1]);if(tx){ISEL={i:d.i,ks:[tx]};ivReq();ivNow();return}if(poly.length<4){inkSelClear();return}const ks=IK.pages[d.i].filter(k=>{let n=0;k.pts.forEach(q=>{if(inkPip(q,poly))n++});return n>=Math.max(1,k.pts.length*.5)});
     if(!ks.length){inkSelClear();return}ISEL={i:d.i,ks};if(ks.some(k=>k.t==='p'))txWarm();ivReq();ivNow();return}
   if(d.mv){IK.undo.push({i:d.i,tr:ISEL.ks.map((k,j)=>[k,d.orig[j],k.pts])});IK.redo=[];ivReq();inkSave();inkTbRef()}}
 function inkSelAct(v){if(!ISEL)return;const i=ISEL.i,pg=IK.pages[i];
@@ -245,7 +248,7 @@ function hSnap(i,x0,x1,y,end){let best=null,bd=1e9;if(i===0)for(const r of hRows
 function hAssist(d,end){const q=d.hp,a=q[0],z=q[q.length-1];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of q){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
   let A=a,B=z;if(Math.abs(z[1]-a[1])<=Math.max(14,(x1-x0)*.21)){const m=q.map(p=>p[1]).sort((u,v)=>u-v)[q.length>>1],y=hSnap(d.i,x0,x1,m,end);A=[x0,y];B=[x1,y]}
   const L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L/8)),o=[];for(let j=0;j<=n;j++)o.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.5]);return o}
-function inkHint(){return IK.zw?'Escreva no painel; toque na página para levar a caixa azul.':IK.f?'Dedo ligado: um dedo escreve; dois dedos rolam e dão zoom.':'Pencil escreve · um dedo rola · dois dedos dão zoom'}
+function inkHint(){return IK.t==='l'&&!IK.zw?'Circule para selecionar · toque num texto digitado para editar':IK.zw?'Escreva no painel; toque na página para levar a caixa azul.':IK.f?'Dedo ligado: um dedo escreve; dois dedos rolam e dão zoom.':'Pencil escreve · um dedo rola · dois dedos dão zoom'}
 const izHtml=()=>'<div class="izw" id="izw"><div class="izg" aria-label="Arraste para aumentar ou diminuir a área de escrita"><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l4-4 4 4"/><path d="M8 15l4 4 4-4"/></svg></span></div><div class="izb"><button data-ik="zl" aria-label="Voltar trecho">◀</button><button data-ik="zr" aria-label="Avançar trecho">▶</button><button data-ik="zu" aria-label="Linha de cima">▲</button><button data-ik="zd" aria-label="Linha de baixo">▼</button><button data-ik="zn">↵<span> Nova linha</span></button><span class="gr"></span><button data-ik="zm" aria-label="Menos ampliação">−</button><button data-ik="zp" aria-label="Mais ampliação">+</button><button data-ik="z">Fechar</button></div><div class="izc"><div class="ivu"><div id="izp" class="leafp"></div></div><canvas id="izc" style="height:'+IZ.H+'px"></canvas><canvas id="izo" style="height:'+IZ.H+'px"></canvas></div></div>';
 /* traço: pontos suavizados (Catmull-Rom) e contorno preenchido de largura variável, montado uma vez em unidades da página (Path2D) e reaproveitado em qualquer zoom */
 /* v78: tira o tremor fino da ponta (menor que ~0,1 mm), que no zoom alto deixava o traço serrilhado; pontos espaçados (zoom normal) não mudam */
@@ -288,7 +291,7 @@ function inkBind(){if(!IK.pages)return;const c=document.getElementById('ivc');if
   if(!c._b){c._b=1;c.addEventListener('pointerdown',ivDown);c.addEventListener('pointermove',ivMoveH);c.addEventListener('pointerup',ivUpH);c.addEventListener('pointercancel',ivUpH);c.addEventListener('wheel',ivWheel,{passive:false});['touchstart','touchmove','touchend','touchcancel'].forEach(t=>c.addEventListener(t,ivTouch,{passive:false}));c.addEventListener('contextmenu',e=>e.preventDefault())}
   ivLayout();const zc=document.getElementById('izc');
   if(zc&&INKDEV){if(!IK.zr||IK.zr.i>=IK.pages.length)izInit(ivCur());izBind();if(!zc._b){zc._b=1;zc.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});zc.addEventListener('pointerdown',izDown);zc.addEventListener('pointermove',inkMove);zc.addEventListener('pointerup',inkUp);zc.addEventListener('pointercancel',inkUp)}izPaint();ivReq();ivShow()}}
-function inkMove(e){const d=IKD;if(!d||e.pointerId!==d.id)return;e.preventDefault();let evs=[];try{evs=e.getCoalescedEvents?e.getCoalescedEvents():[]}catch(_){}if(!evs.length)evs=[e];
+function inkMove(e){const d=IKD;if(!d||e.pointerId!==d.id)return;d.tm=performance.now();e.preventDefault();let evs=[];try{evs=e.getCoalescedEvents?e.getCoalescedEvents():[]}catch(_){}if(!evs.length)evs=[e];
   if(d.l){inkLassoMove(d,d.mp(e));return}
   for(const ev of evs){const p=d.mp(ev);if(d.e){const l=d.lp,st=IK.em==='p'?Math.min(6,(IER[IK.es]||9)*.6):6,n=Math.max(1,Math.ceil(Math.hypot(p[0]-l[0],p[1]-l[1])/st));for(let j=1;j<=n;j++)inkErase(d,[l[0]+(p[0]-l[0])*j/n,l[1]+(p[1]-l[1])*j/n]);d.lp=p;continue}
     if(d.k.t==='h'&&IK.ha){const l=(d.hp||(d.hp=[d.k.pts[0]]))[d.hp.length-1];if(Math.abs(p[0]-l[0])+Math.abs(p[1]-l[1])>=.15)d.hp.push(p);continue}
@@ -313,7 +316,7 @@ function inkErase(d,p){if(IK.em==='p')return inkEraseP(d,p);const pg=IK.pages[d.
 function inkUndo(){const o=IK.undo.pop();if(!o)return 0;const pg=IK.pages[o.i];inkSelClear();if(o.tr)o.tr.forEach(([k,a])=>{k.pts=a});else if(o.col)o.col.forEach(([k,a])=>{k.c=a});else if(o.addm)o.addm.forEach(k=>{const j=pg.indexOf(k);if(j>=0)pg.splice(j,1)});else if(o.add){const j=pg.lastIndexOf(o.add);if(j>=0)pg.splice(j,1)}else if(o.del)o.del.slice().reverse().forEach(([j,k])=>pg.splice(j,0,k));else if(o.pg)IK.pages.splice(o.i,1);else if(o.pgs)IK.pages[o.i]=o.pgs[0].slice();IK.redo.push(o);inkSave();return o}
 function inkRedo(){const o=IK.redo.pop();if(!o)return 0;inkSelClear();if(o.pg)IK.pages.splice(o.i,0,[]);else if(o.pgs)IK.pages[o.i]=o.pgs[1].slice();else{const pg=IK.pages[o.i];if(o.tr)o.tr.forEach(k=>{k[0].pts=k[2]});else if(o.col)o.col.forEach(k=>{k[0].c=k[2]});else if(o.addm)o.addm.forEach(k=>pg.push(k));else if(o.add)pg.push(o.add);else if(o.del)o.del.forEach(([,k])=>{const x=pg.indexOf(k);if(x>=0)pg.splice(x,1)})}IK.undo.push(o);inkSave();return o}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ik]');if(!b||!IK.pages)return;const k=b.dataset.ik,v=b.dataset.v;if(TX&&k!=='pzm'&&k!=='pzp'&&k!=='pz1'&&k!=='bg')txEnd(1);
-  if(k==='t'){IK.pop=v==='p'&&IK.t==='p'&&IK.pop!=='y'?'y':'';if(v!=='l')inkSelClear();IK.t=v}
+  if(k==='t'){IK.pop=v==='p'&&IK.t==='p'&&IK.pop!=='y'?'y':'';if(v!=='l')inkSelClear();IK.t=v;const n=document.getElementById('nst');if(n)n.textContent=inkHint()}
   else if(k==='lx'){inkSelAct(v);return}
   else if(k==='sm'){IK.sm=+v;try{localStorage.setItem('cad.inksm',v)}catch(e){}inkTbRef();return}
   else if(k==='pzm'||k==='pzp'||k==='pz1'){inkZoom(k==='pz1'?1:IV.z*(k==='pzp'?1.25:.8));return}
@@ -346,6 +349,7 @@ function txDec(s) {
   let tx; try { tx = decodeURIComponent(m[10]); } catch { return null; } const q = m.slice(6, 10).map(Number); if (!tx || q.some(isNaN)) return null;
   return { t: "t", c: /^#[0-9a-f]{6}$/i.test(m[1]) ? m[1] : +m[1] || 0, s: 0, y: "", f: m[2], al: m[3], b: +m[4], lh: +m[5] || 1.25, tx, pts: txBox(...q) };
 }
+const txAt = (i, x, y) => IK.pages[i].slice().reverse().find((k) => { const b = k.t === "t" && inkBBox(k); return b && x >= b[0] - 6 && x <= b[2] + 6 && y >= b[1] - 6 && y <= b[3] + 6; });
 const txFont = (k, z) => `${k.b ? 700 : 400} ${z}px "${k.f}", "Mansalva", cursive`;
 const txSize = (k) => (k.pts[1][1] - k.pts[0][1]) / (k.tx.split("\n").length * k.lh);
 function txGeo(k) { k._pp = k.pts; k._ph = null; k._bb = [k.pts[0][0], k.pts[0][1], k.pts[1][0], k.pts[1][1]]; }

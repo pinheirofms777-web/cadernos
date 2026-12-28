@@ -235,8 +235,8 @@ addEventListener("resize", () => {
   if (carry) return carryEnd(false);
   if (book.state === "shut") { if (!inAir) desk(); } else if (book.state === "open") { desk(); place(); draw(); }
 });
-// The caret must never scroll the desk or a page out of place: only these three lists scroll.
-document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "faces", "notes", "pagelist", "rdView", "rdList"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT") t.scrollTop = t.scrollLeft = 0; }, true);
+// The caret must never scroll the desk or a page out of place: only these lists, and the slip of the handwriting, scroll.
+document.addEventListener("scroll", (e) => { const t = e.target === document ? document.scrollingElement : e.target; if (!["shelf", "sheet", "fmt", "faces", "notes", "pagelist", "rdView", "rdList"].includes(t.id) && t.tagName !== "TEXTAREA" && t.tagName !== "INPUT" && !t.closest?.(".itx")) t.scrollTop = t.scrollLeft = 0; }, true);
 document.addEventListener("gesturestart", (e) => e.preventDefault());
 
 // ---------------------------------------------------------------- a phone shows one page at a time
@@ -353,10 +353,11 @@ const share = (part = prefs.get("parte", 0.5)) => Math.round(clamp(innerWidth * 
   const bar = $("split"); let d = null, due = 0;
   const to = (x) => { const rd = share(1 - x / innerWidth); if (rd === ui.rd) return; ui.rd = rd; document.documentElement.style.setProperty("--rd", rd + "px"); document.body.classList.toggle("slim", innerWidth - rd < 470); document.body.classList.toggle("rslim", rd < 400); if (book.state === "open") draw(); reader.relay(); };
   const set = (part) => { prefs.set("parte", +part.toFixed(4)); ui.rd = -1; seat(); };
+  bar.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });      // or the iPad takes the drag for a choice of words in the book
   bar.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); bar.setPointerCapture(e.pointerId); d = { id: e.pointerId, off: e.clientX - (innerWidth - ui.rd), x: e.clientX, moved: false }; });
   bar.addEventListener("pointermove", (e) => {
     if (!d || e.pointerId !== d.id) return; if (!d.moved && Math.abs(e.clientX - d.x) < 4) return;
-    if (!d.moved) { d.moved = true; activeDoc()?.blur(); plain(); reader.slide(true); document.body.classList.add("sliding"); }
+    if (!d.moved) { d.moved = true; activeDoc()?.blur(); getSelection().removeAllRanges(); plain(); reader.slide(true); document.body.classList.add("sliding"); }
     d.at = e.clientX - d.off; due ||= requestAnimationFrame(() => { due = 0; if (d) to(d.at); });
   });
   for (const n of ["pointerup", "pointercancel"]) bar.addEventListener(n, (e) => { if (!d || e.pointerId !== d.id) return; const m = d; d = null; if (!m.moved) return; if (n === "pointerup") to(m.at); reader.slide(false); document.body.classList.remove("sliding"); set(ui.rd / innerWidth); });
