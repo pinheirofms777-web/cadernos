@@ -308,6 +308,7 @@ function joined(rs) {                                        // pieces of the sa
   }
   return out.map((q) => q.map((v) => +v.toFixed(4)));
 }
+export const vocab = () => (R ? [R.rec.name, ...R.tapes.map((f) => f.t || ""), ...R.marks.map((m) => m.t || ""), ...[...R.items.values()].map((c) => weave(c.items))] : []);      // of the pages lately in view
 const tidy = (t) => t.replace(/(\p{L})[-\u00ad]\n(?=\p{Ll})/gu, "$1").replace(/\s+/g, " ").trim().normalize("NFKC");
 export const pageName = (i) => R.labels?.[i] || String(i + 1);
 const from = (i) => `${R.rec.name}, p. ${pageName(i)}`;

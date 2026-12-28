@@ -2,7 +2,7 @@
 import { $, make, clamp, lerp, easeInOutCubic, tween, prefs, wait, ui, phone, topGap, broad } from "./util.js";
 import { book, SW, quad, press, stamp, loadArt, fetchArt, metaReady, draw, geometry, columns, open, close } from "./book.js";
 import * as store from "./store.js";
-import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean } from "./pages.js";
+import { pages, setNotebook, setReady, placePages, show, latest, lastFilled, markSpread, spreadCount, sync, filled, pageAt, inkAt, elAt, clean, textOf } from "./pages.js";
 import { whenIdle, settled, flip, flipTo, turning, onStep, onClose, debug as turnDebug } from "./turn.js";
 import { initEdit, clearHistory, toggleFormat, activeDoc, pick, picked, rest, refit, pageInView, tearPage, slipPage, goCaret, clip, quote, canGrow, growPage, setMark, setTabs, putInk, lookAt, makeRoom, buttons, letters, nick, family } from "./edit.js";
 import { TINT, initTabs, drawTabs, coverTabs, layCover, flags, openNotes, notesOpen, resetNotes } from "./tabs.js";
@@ -11,7 +11,7 @@ import { initZoom, zoomed, fit, plain, turnTo } from "./zoom.js";
 import { want, lay, lanes, setPile, setCol, setSide, paintPages, initSide } from "./side.js";
 import * as reader from "./reader.js";
 import * as pwa from "./pwa.js";
-import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk } from "./ink.js";
+import { INKDEV, initInk, openInk, closeInk, inking, freshInk, same, drawInk, inkFonts } from "./ink.js";
 import { initRibbon, layRibbon, tuckRibbon } from "./ribbon.js";
 
 const COVERS = { black: ["#17181b", "preta"], navy: ["#16264f", "azul"], red: ["#8c1f1a", "vermelha"], green: ["#1b4a34", "verde"], tan: ["#a9713c", "couro"] };
@@ -510,7 +510,11 @@ document.body.classList.toggle("can-ink", INKDEV);
 initInk({
   has: (i) => i >= 0 && i < spreadCount() * 2, rule: () => flat.dataset.rule, hand: () => flat.style.getPropertyValue("--hand"),
   leaf(i) { if (i >> 1 !== pages.spread) show(i >> 1); return elAt(i); },
-  read: (i) => inkAt(i)?.k || [],
+  read: (i) => inkAt(i)?.k || [], say, letters,
+  words() {                                                  // what this notebook and the book beside it talk about: it helps to read a doubtful word
+    const t = [...pages.map.values()].map((p) => textOf(p.html)).concat(pages.nb?.name || "", (pages.nb?.tabs || []).map((x) => x.t || ""), reader.vocab()).join(" ").normalize("NFC");
+    return [...new Set(t.match(/\p{L}[\p{L}\p{N}]{3,}/gu) || [])].map((w) => (w.slice(1) === w.slice(1).toLowerCase() ? w.toLowerCase() : w)).slice(0, 20000);
+  },
   save(i, k) { const fresh = !pageAt(i) || (!inkAt(i) && k.length > 0); putInk(i, k); if (fresh) clearHistory(); },        // undoing the typing must not take away a page the pen made
   opened(on, i) { pwa.hold(on); if (on) return say(""); store.flush(); sync(); drawTabs(); buttons(); lookAt(i); book.pan = panAim = i % 2; draw(); },
 });
@@ -705,7 +709,7 @@ async function exportBook(id) {
       const s = doc.createElement("section"), w = doc.createElement("small"); w.textContent = `página ${i + 1} · ${new Date(p.at).toLocaleDateString("pt-BR")}`;
       s.append(w, doc.importNode(clean(p.html), true));
       const k = ink.get(pid);
-      if (k?.length) { const c = make("canvas"), f = doc.createElement("figure"), im = doc.createElement("img"); drawInk(c, k); im.src = c.toDataURL("image/png"); im.alt = "escrita à mão"; f.append(im); s.append(f); }
+      if (k?.length) { const c = make("canvas"), f = doc.createElement("figure"), im = doc.createElement("img"); await inkFonts(k); drawInk(c, k); im.src = c.toDataURL("image/png"); im.alt = "escrita à mão"; f.append(im); s.append(f); }
       for (const pic of p.pics || []) {
         try {
           const b = await (await fetch(store.srcOf(pic.src))).blob(), f = doc.createElement("figure"), im = doc.createElement("img"), c = doc.createElement("figcaption");

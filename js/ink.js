@@ -19,11 +19,11 @@ function hex2hsv(h){if(!/^#[0-9a-f]{6}$/i.test(h||''))return[220,.6,.8];const [r
 
 
 /* formato novo: "P;cor;esp;tipo:x,y,p dx,dy,p ..." (décimos de unidade, pressão 0-99); antigo (v61): "p01:x,y,p ..." (unidades, pressão 0-9) */
-export function inkDec(s){let m=/^([PH]);([^;]*);(\d);([a-z]?):(.*)$/.exec(s||''),k,q=10,pm=99;
+export function inkDec(s){if(s&&s[0]==='T')return txDec(s);let m=/^([PH]);([^;]*);(\d);([a-z]?):(.*)$/.exec(s||''),k,q=10,pm=99;
   if(m)k={t:m[1].toLowerCase(),c:/^#[0-9a-f]{6}$/i.test(m[2])?m[2]:+m[2]||0,s:+m[3],y:m[4]||'f',r:m[5]};
   else{m=/^([ph])(\d)(\d):(.*)$/.exec(s||'');if(!m)return null;k={t:m[1],c:+m[2],s:+m[3],y:'f',r:m[4]};q=1;pm=9}
   const pts=[];let x=0,y=0;k.r.split(' ').forEach(z=>{const a=z.split(',');if(a.length<3){if(/^W\d+$/.test(z))k.w=+z.slice(1)/100;else if(/^N[0-7]$/.test(z))k.n=+z.slice(1);return}if(pts.length){x+=+a[0];y+=+a[1]}else{x=+a[0];y=+a[1]}pts.push([x/q,y/q,Math.max(0,Math.min(1,+a[2]/pm))])});delete k.r;k.pts=pts;return pts.length?k:null}
-const encOf=k=>{const g=k.c+'|'+k.s+'|'+(k.y||'')+'|'+(k.w||'')+'|'+(k.n||'');if(k._ep!==k.pts||k._eg!==g){k._e=inkEnc(k);k._ep=k.pts;k._eg=g}return k._e};
+const encOf=k=>{if(k.t==='t')return txEnc(k);const g=k.c+'|'+k.s+'|'+(k.y||'')+'|'+(k.w||'')+'|'+(k.n||'');if(k._ep!==k.pts||k._eg!==g){k._e=inkEnc(k);k._ep=k.pts;k._eg=g}return k._e};
 function inkEnc(k){let px=0,py=0;return k.t.toUpperCase()+';'+k.c+';'+k.s+';'+(k.t==='p'?k.y||'f':'')+':'+(k.w?'W'+Math.round(k.w*100)+' ':'')+(k.n?'N'+k.n+' ':'')+k.pts.map((p,i)=>{const x=Math.round(p[0]*10),y=Math.round(p[1]*10),o=i?(x-px)+','+(y-py):x+','+y;px=x;py=y;return o+','+Math.round(p[2]*99)}).join(' ')}
 
 
@@ -55,7 +55,7 @@ const IER=[4,9,18],IERN=['Pequena','Média','Grande'];IK.em=(()=>{try{return loc
 function inkRdp(P,eps){const N=P.length;if(N<3)return P.map(q=>q.slice());const k=new Uint8Array(N);k[0]=k[N-1]=1;const st=[[0,N-1]];while(st.length){const[a,b]=st.pop();const ax=P[a][0],ay=P[a][1],dx=P[b][0]-ax,dy=P[b][1]-ay,L=Math.hypot(dx,dy)||1e-9;let m=-1,mi=-1;for(let i=a+1;i<b;i++){const d=Math.abs((P[i][0]-ax)*dy-(P[i][1]-ay)*dx)/L+Math.abs(P[i][2]-P[a][2]-(P[b][2]-P[a][2])*(i-a)/(b-a))*.5;if(d>m){m=d;mi=i}}if(m>eps){k[mi]=1;st.push([a,mi],[mi,b])}}const o=[];for(let i=0;i<N;i++)if(k[i])o.push(P[i].slice());return o}
 function inkDense(P,st){const o=[P[0]];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/st);for(let j=1;j<n;j++){const t=j/n;o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t])}o.push(b)}return o}
 function inkEraseP(d,p){const pg=IK.pages[d.i],R=IER[IK.es]||9;if(!d.pg0)d.pg0=pg.slice();let hit=0;
-  for(let j=pg.length-1;j>=0;j--){const k=pg[j],hw=k.t==='h'?IHW[k.s]/2:inkW(k,.6)/2,b=inkBBox(k),m=R+hw;if(p[0]<b[0]-m||p[0]>b[2]+m||p[1]<b[1]-m||p[1]>b[3]+m)continue;
+  for(let j=pg.length-1;j>=0;j--){const k=pg[j];if(k.t==='t')continue;const hw=k.t==='h'?IHW[k.s]/2:inkW(k,.6)/2,b=inkBBox(k),m=R+hw;if(p[0]<b[0]-m||p[0]>b[2]+m||p[1]<b[1]-m||p[1]>b[3]+m)continue;
     const q=inkDense(inkPre(k)?k.pts:inkSmooth(k.pts),.8),rr=Math.pow(R+hw*.6,2),N=q.length;let any=0;const keep=q.map(t=>{const o=(t[0]-p[0])*(t[0]-p[0])+(t[1]-p[1])*(t[1]-p[1])>=rr;if(!o)any=1;return o});if(!any)continue;
     const parts=[];let st=-1;for(let a=0;a<=N;a++){if(a<N&&keep[a]){if(st<0)st=a}else if(st>=0){if(a-st>=2)parts.push([st,a-1]);st=-1}}
     const nf=k.n||0,np=parts.map(([a,z])=>{const o={t:k.t,c:k.c,s:k.s,y:k.y,pts:inkRdp(q.slice(a,z+1),.05)},f=((a===0?nf&1:1)|(z===N-1?nf&2:2))|4;if(k.w)o.w=k.w;if(f)o.n=f;return o});
@@ -99,7 +99,7 @@ const IVP=new Map();let IVG=null,IVI=0,IVR=0;
 function ivFit(){return Math.max(.05,(IV.w-24)/IW)}
 function ivTop(i){return i*(IH+IGAP)}
 function ivDocH(){return IK.pages.length*(IH+IGAP)-IGAP}
-function ivClamp(){const s=IV.s,vw=IV.w/s,vh=IV.h/s,m=12/s;if(vw>=IW+2*m)IV.x=-(vw-IW)/2;else IV.x=Math.max(-m,Math.min(IW+m-vw,IV.x));const H=ivDocH()+(70+(IK.zw?IV.ph||0:0))/s;if(vh>=H+2*m)IV.y=-m;else IV.y=Math.max(-m,Math.min(H+m-vh,IV.y))}
+function ivClamp(){const s=IV.s,vw=IV.w/s,vh=IV.h/s,m=12/s;if(vw>=IW+2*m)IV.x=-(vw-IW)/2;else IV.x=Math.max(-m,Math.min(IW+m-vw,IV.x));const H=ivDocH()+(70+(IK.zw||TX?IV.ph||0:0))/s;if(vh>=H+2*m)IV.y=-m;else IV.y=Math.max(-m,Math.min(H+m-vh,IV.y))}
 function ivSave(){try{localStorage.setItem('cad.inkpz',+IV.z.toFixed(3))}catch(e){}}
 function ivZoomAt(nz,fx,fy){nz=Math.max(IZMIN,Math.min(IZMAX,nz));if(fx==null){fx=IV.w/2;fy=IV.h/2}const dx=IV.x+fx/IV.s,dy=IV.y+fy/IV.s;IV.z=nz;IV.s=ivFit()*nz;IV.x=dx-fx/IV.s;IV.y=dy-fy/IV.s;ivClamp();ivCam();const l=document.getElementById('ipzl');if(l)l.textContent=Math.round(nz*100)+'%'}
 function inkZoom(nz){ivZoomAt(nz);ivSave()}
@@ -133,7 +133,7 @@ function ivFrame(){const c=document.getElementById('ivc');if(!c||!IK.pages||!IV.
 function ivSnapDraw(c){const D=ivD(),dc=IVF.dc;let sn=IVF.snap;if(!IVF.blur){if(!sn){sn=IVF.snap=document.createElement('canvas')}if(sn.width!==c.width||sn.height!==c.height){sn.width=c.width;sn.height=c.height}const q=sn.getContext('2d');q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,sn.width,sn.height);q.drawImage(c,0,0);IVF.blur=1}
   ivPaint(null,1);const g=c.getContext('2d'),k=IV.s/dc.s;g.setTransform(k,0,0,k,(dc.x-IV.x)*IV.s*D,(dc.y-IV.y)*IV.s*D);g.drawImage(sn,0,0);g.setTransform(1,0,0,1,0,0)}
 function ivUI(){under('ivl',-IV.x*IV.s,(ivTop(0)-IV.y)*IV.s,IV.s);
-  if(ISEL&&!(IKD&&IKD.l==='d')){const b=ISEL.bb||inkBB(ISEL.ks),s=IV.s;inkSelBar((b[0]-IV.x)*s,(ivTop(ISEL.i)+b[1]-IV.y)*s)}}
+  if(ISEL&&!(IKD&&IKD.l==='d')){const b=ISEL.bb||inkBB(ISEL.ks),s=IV.s;inkSelBar((b[0]-IV.x)*s,(ivTop(ISEL.i)+b[1]-IV.y)*s,(ivTop(ISEL.i)+b[3]-IV.y)*s)}}
 function ivPaint(R,bare){const c=document.getElementById('ivc');if(!c||!IK.pages||!IV.w)return;const t0=performance.now(),D=ivD(),w=IV.w,h=IV.h,s=IV.s,g=c.getContext('2d');
   if(!R){R=[0,0,w,h];if(!bare){IVF.full=0;IVF.dr=[];IVF.blur=0;clearTimeout(IVF.st)}}
   g.setTransform(D,0,0,D,0,0);g.save();g.beginPath();g.rect(R[0],R[1],R[2]-R[0],R[3]-R[1]);g.clip();g.clearRect(R[0],R[1],R[2]-R[0],R[3]-R[1]);
@@ -178,7 +178,7 @@ function ivGEnd(e){const g=IVG;IVG=null;if(!g)return;
   else if(e.type!=='touchcancel'&&e.type!=='pointercancel'&&g.n===1&&Math.hypot(g.vx,g.vy)>.25)ivInertia(g.vx,g.vy);
   ivSave();if(IVF.blur||(IVF.dc&&IVF.dc.s!==IV.s))ivReq()}
 function ivInertia(vx,vy){cancelAnimationFrame(IVI);let t=performance.now();const step=()=>{const n=performance.now(),dt=n-t;t=n;IV.x-=vx*dt/IV.s;IV.y-=vy*dt/IV.s;ivClamp();ivNow();const f=Math.pow(.995,dt);vx*=f;vy*=f;if(Math.hypot(vx,vy)>.02)IVI=requestAnimationFrame(step)};IVI=requestAnimationFrame(step)}
-function ivDown(e){const c=e.currentTarget,r=c.getBoundingClientRect(),tch=e.pointerType==='touch';
+function ivDown(e){if(TX&&e.pointerType!=='touch'){e.preventDefault();return}const c=e.currentTarget,r=c.getBoundingClientRect(),tch=e.pointerType==='touch';
   if(tch&&IKD&&!IKD.touch)return;
   const q=ivHit(e.clientX,e.clientY,r);
   if(INKDEV&&IK.zw&&IK.zr&&q&&q.i===IK.zr.i&&!IKD&&(!tch||!IVG)){const z=IK.zr,hd=Math.hypot(q.x-(z.x+IZ.W),q.y-(z.y+IZ.RH))*IV.s<26,inb=q.x>=z.x&&q.x<=z.x+IZ.W&&q.y>=z.y&&q.y<=z.y+IZ.RH;
@@ -202,21 +202,23 @@ function ivWheel(e){e.preventDefault();const r=e.currentTarget.getBoundingClient
 function inkPip(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
 function inkBB(ks){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ks.forEach(k=>{const b=inkBBox(k);x0=Math.min(x0,b[0]);y0=Math.min(y0,b[1]);x1=Math.max(x1,b[2]);y1=Math.max(y1,b[3])});return[x0-6,y0-6,x1+6,y1+6]}
 function inkSelClear(){if(!ISEL)return;ISEL=null;const b=document.querySelector('#ivp .isb');if(b)b.remove();ivReq()}
-function inkSelBar(bx,by){const v=document.getElementById('ivp');if(!v)return;let bar=v.querySelector('.isb');if(!bar){bar=document.createElement('div');bar.className='isb';bar.innerHTML='<button data-ik="lx" data-v="c">Cor atual</button><button data-ik="lx" data-v="d">Duplicar</button><button data-ik="lx" data-v="x" class="d">Apagar</button><button data-ik="lx" data-v="o">Pronto</button>';v.appendChild(bar)}
-  bar.style.left=Math.max(4,Math.min(IV.w-bar.offsetWidth-4,bx))+'px';bar.style.top=Math.max(4,Math.min(IV.h-bar.offsetHeight-4,by-bar.offsetHeight-10))+'px'}
+function inkSelBar(bx,by,by2){const v=document.getElementById('ivp');if(!v||TX)return;const kind=ISEL.ks.length===1&&ISEL.ks[0].t==='t'?'e':ISEL.ks.some(k=>k.t==='p')?'t':'';let bar=v.querySelector('.isb');if(!bar){bar=document.createElement('div');bar.className='isb';v.appendChild(bar)}
+  if(bar.dataset.k!==kind){bar.dataset.k=kind;bar.innerHTML=(kind?'<button data-ik="lx" data-v="t" class="m">'+(kind==='e'?'Editar texto':'Virar texto')+'</button>':'')+'<button data-ik="lx" data-v="c">Cor atual</button><button data-ik="lx" data-v="d">Duplicar</button><button data-ik="lx" data-v="x" class="d">Apagar</button><button data-ik="lx" data-v="o">Pronto</button>'}
+  const h=bar.offsetHeight;let y=by-h-10;if(y<4)y=by2+16;bar.style.left=Math.max(4,Math.min(IV.w-bar.offsetWidth-4,bx))+'px';bar.style.top=Math.max(4,Math.min(IV.h-h-4,y))+'px'}
 function inkLassoDown(i,p,e,mp){if(ISEL&&ISEL.i===i){const b=ISEL.bb||inkBB(ISEL.ks),hd=Math.hypot(p[0]-b[2],p[1]-b[3])*IV.s<24;if(hd||(p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3])){IKD={i,id:e.pointerId,mp,l:hd?'s':'m',p0:p,bb:b.slice(),orig:ISEL.ks.map(k=>k.pts.map(q=>q.slice()))};return}}
   inkSelClear();IKD={i,id:e.pointerId,mp,l:'d',pts:[p]}}
 function inkLassoMove(d,p){if(d.l==='d'){d.pts.push(p);const o=document.getElementById('ivo'),D=Math.min(devicePixelRatio||1,3),g=o.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,o.width,o.height);g.setTransform(D,0,0,D,0,0);g.save();g.setLineDash([6,5]);g.lineWidth=1.5;g.strokeStyle='#5B8CFF';g.beginPath();d.pts.forEach((q,j)=>{const x=(q[0]-IV.x)*IV.s,y=(ivTop(d.i)+q[1]-IV.y)*IV.s;j?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.restore();return}
   const dx=p[0]-d.p0[0],dy=p[1]-d.p0[1],b=d.bb;let f=1;if(d.l==='s')f=Math.max(.15,Math.min(8,Math.max((b[2]+dx-b[0])/(b[2]-b[0]),(b[3]+dy-b[1])/(b[3]-b[1]))));
   ISEL.ks.forEach((k,j)=>{k.pts=d.orig[j].map(q=>d.l==='m'?[q[0]+dx,q[1]+dy,q[2]]:[b[0]+(q[0]-b[0])*f,b[1]+(q[1]-b[1])*f,q[2]])});d.mv=1;ivReq()}
 function inkLassoUp(d){const o=document.getElementById('ivo');if(o)o.getContext('2d').clearRect(0,0,o.width,o.height);
-  if(d.l==='d'){const poly=d.pts;if(poly.length<4){inkSelClear();return}const ks=IK.pages[d.i].filter(k=>{let n=0;k.pts.forEach(q=>{if(inkPip(q,poly))n++});return n>=Math.max(1,k.pts.length*.5)});
-    if(!ks.length){inkSelClear();return}ISEL={i:d.i,ks};ivReq();ivNow();return}
+  if(d.l==='d'){const poly=d.pts,q0=poly[0],tx=poly.every(q=>Math.hypot(q[0]-q0[0],q[1]-q0[1])*IV.s<10)&&IK.pages[d.i].slice().reverse().find(k=>{const b=k.t==='t'&&inkBBox(k);return b&&q0[0]>=b[0]&&q0[0]<=b[2]&&q0[1]>=b[1]&&q0[1]<=b[3]});if(tx){ISEL={i:d.i,ks:[tx]};ivReq();ivNow();return}if(poly.length<4){inkSelClear();return}const ks=IK.pages[d.i].filter(k=>{let n=0;k.pts.forEach(q=>{if(inkPip(q,poly))n++});return n>=Math.max(1,k.pts.length*.5)});
+    if(!ks.length){inkSelClear();return}ISEL={i:d.i,ks};if(ks.some(k=>k.t==='p'))txWarm();ivReq();ivNow();return}
   if(d.mv){IK.undo.push({i:d.i,tr:ISEL.ks.map((k,j)=>[k,d.orig[j],k.pts])});IK.redo=[];ivReq();inkSave();inkTbRef()}}
 function inkSelAct(v){if(!ISEL)return;const i=ISEL.i,pg=IK.pages[i];
   if(v==='o'){inkSelClear();return}
+  if(v==='t'){txOpen();return}
   if(v==='x'){const del=[];for(let j=pg.length-1;j>=0;j--)if(ISEL.ks.includes(pg[j])){del.push([j,pg[j]]);pg.splice(j,1)}IK.undo.push({i,del});inkSelClear()}
-  else if(v==='d'){const cp=ISEL.ks.map(k=>({t:k.t,c:k.c,s:k.s,y:k.y,w:k.w,n:k.n,pts:k.pts.map(q=>[q[0]+24,q[1]+24,q[2]])}));cp.forEach(k=>pg.push(k));IK.undo.push({i,addm:cp});ISEL.ks=cp}
+  else if(v==='d'){const cp=ISEL.ks.map(k=>({t:k.t,c:k.c,s:k.s,y:k.y,w:k.w,n:k.n,f:k.f,b:k.b,al:k.al,lh:k.lh,tx:k.tx,pts:k.pts.map(q=>[q[0]+24,q[1]+24,q[2]])}));cp.forEach(k=>pg.push(k));IK.undo.push({i,addm:cp});ISEL.ks=cp}
   else if(v==='c'){const col=ISEL.ks.map(k=>{const n=k.t==='h'?IK.hc:IK.c;const o=[k,k.c,n];k.c=n;return o});IK.undo.push({i,col})}
   IK.redo=[];ivReq();inkSave();inkTbRef()}
 function inkTbRef(){const t=document.getElementById('itb');if(t){t.innerHTML=inkTb();if(IK.pop==='c')inkPick();if(IK.pop==='w')inkWBind()}}
@@ -239,7 +241,7 @@ function hRows(){if(HROW)return HROW;HROW=[];const pg=document.querySelector('#i
     for(const q of r.getClientRects()){if(q.width<2)continue;const mid=(q.top+q.bottom)/2,base=(mid-R.top)*s+(a-b)/2;HROW.push({x0:(q.left-R.left)*s,x1:(q.right-R.left)*s,y0:(q.top-R.top)*s,y1:(q.bottom-R.top)*s,c:base-x/2})}}
   return HROW}
 function hSnap(i,x0,x1,y,end){let best=null,bd=1e9;if(i===0)for(const r of hRows()){if(r.x1<x0||r.x0>x1)continue;const d=Math.abs(r.c-y);if(d<bd){bd=d;best=r}}if(best&&bd<ILS*.55)return best.c;
-  if(!end)return y;const ys=[];for(const k of IK.pages[i]){if(k.t!=='p')continue;const b=inkBBox(k);if(b[2]<x0||b[0]>x1||b[3]<y-30||b[1]>y+30)continue;for(const p of k.pts)if(p[0]>=x0-4&&p[0]<=x1+4&&Math.abs(p[1]-y)<30)ys.push(p[1])}if(ys.length<20)return y;ys.sort((a,b)=>a-b);return ys[ys.length>>1]}
+  if(!end)return y;const ys=[];for(const k of IK.pages[i]){if(k.t==='t'){const b=inkBBox(k),n=k.tx.split('\n').length,H=(b[3]-b[1])/n;if(b[2]>x0&&b[0]<x1)for(let j=0;j<n;j++){const c=b[1]+H*(j+TXB)-H/k.lh*.24;if(Math.abs(c-y)<ILS*.55)return c}continue}if(k.t!=='p')continue;const b=inkBBox(k);if(b[2]<x0||b[0]>x1||b[3]<y-30||b[1]>y+30)continue;for(const p of k.pts)if(p[0]>=x0-4&&p[0]<=x1+4&&Math.abs(p[1]-y)<30)ys.push(p[1])}if(ys.length<20)return y;ys.sort((a,b)=>a-b);return ys[ys.length>>1]}
 function hAssist(d,end){const q=d.hp,a=q[0],z=q[q.length-1];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of q){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
   let A=a,B=z;if(Math.abs(z[1]-a[1])<=Math.max(14,(x1-x0)*.21)){const m=q.map(p=>p[1]).sort((u,v)=>u-v)[q.length>>1],y=hSnap(d.i,x0,x1,m,end);A=[x0,y];B=[x1,y]}
   const L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L/8)),o=[];for(let j=0;j<=n;j++)o.push([A[0]+(B[0]-A[0])*j/n,A[1]+(B[1]-A[1])*j/n,.5]);return o}
@@ -255,7 +257,7 @@ function inkSmooth(p){p=inkDen(p);if(p.length<3)return p;const o=[p[0]];for(let 
 function inkW(k,p){const w=k.w||(IPY[k.y]||IPY.f).w[k.s]||2.5;return k.y==='b'?w*(.88+.12*p):k.y==='r'?w*(.18+1.7*Math.pow(p,1.25)):w*(.62+.55*p)}
 /* v80: pedaços cortados pela borracha já guardam a curva suavizada; suavizar de novo (Catmull-Rom com pontos de espaçamento desigual) criava pontas que saíam do traço */
 function inkPre(k){return!!(k.n&&!k.lv)}
-function inkGeo(k,live){const p=inkPre(k)?k.pts:inkSmooth(k.pts),P=new Path2D(),N=p.length;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const bb=(x,y,m)=>{if(x-m<x0)x0=x-m;if(y-m<y0)y0=y-m;if(x+m>x1)x1=x+m;if(y+m>y1)y1=y+m};
+function inkGeo(k,live){if(k.t==='t'){txGeo(k);return null}const p=inkPre(k)?k.pts:inkSmooth(k.pts),P=new Path2D(),N=p.length;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const bb=(x,y,m)=>{if(x-m<x0)x0=x-m;if(y-m<y0)y0=y-m;if(x+m>x1)x1=x+m;if(y+m>y1)y1=y+m};
   if(k.t==='h'){const m=IHW[k.s]/2;P.moveTo(p[0][0],p[0][1]);if(N===1)P.lineTo(p[0][0]+.1,p[0][1]);p.forEach(q=>{P.lineTo(q[0],q[1]);bb(q[0],q[1],m)})}
   else{const r=new Float64Array(N),nf=k.n||0;let pe=p[0][2];for(let i=0;i<N;i++){pe=i?pe*.75+p[i][2]*.25:p[i][2];r[i]=Math.max(.28,inkW(k,pe)/2)}
     if(k.y!=='b'&&N>6){const n=Math.min(10,Math.floor(N/4));for(let i=0;i<n;i++){const f=.4+.6*Math.sin(i/n*Math.PI/2);if(!(nf&1))r[i]*=f;if(!(nf&2))r[N-1-i]*=Math.max(f,.55)}}
@@ -280,7 +282,7 @@ export function inkHL(g,hs,R){if(!hs.length)return;const c=g.canvas;if(!IHLC)IHL
   l.setTransform(1,0,0,1,0,0);l.clearRect(x,y,w,h);l.save();l.beginPath();l.rect(x,y,w,h);l.clip();l.setTransform(g.getTransform());l.lineCap='round';l.lineJoin='round';
   hs.forEach(k=>{const P=k._pp===k.pts&&k._ph?k._ph:inkGeo(k);l.strokeStyle=typeof k.c==='string'?k.c:HLS[k.c]||HLS[0];l.lineWidth=IHW[k.s];l.stroke(P)});l.restore();
   g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.35;g.drawImage(IHLC,x,y,w,h,x,y,w,h);g.restore()}
-export function inkStroke(g,k,sc,live){if(!k.pts||!k.pts.length)return;const P=live?inkGeo(k,1):(k._pp===k.pts&&k._ph?k._ph:inkGeo(k));g.save();if(sc!==1)g.scale(sc,sc);
+export function inkStroke(g,k,sc,live){if(!k.pts||!k.pts.length)return;if(k.t==='t')return txDraw(g,k,sc);const P=live?inkGeo(k,1):(k._pp===k.pts&&k._ph?k._ph:inkGeo(k));g.save();if(sc!==1)g.scale(sc,sc);
   if(k.t==='h'){g.globalAlpha=.35;g.lineCap='round';g.lineJoin='round';g.strokeStyle=typeof k.c==='string'?k.c:HLS[k.c]||HLS[0];g.lineWidth=IHW[k.s];g.stroke(P)}else{g.fillStyle=inkCol(k.c);g.fill(P,'nonzero')}g.restore()}
 function inkBind(){if(!IK.pages)return;const c=document.getElementById('ivc');if(!c)return;
   if(!c._b){c._b=1;c.addEventListener('pointerdown',ivDown);c.addEventListener('pointermove',ivMoveH);c.addEventListener('pointerup',ivUpH);c.addEventListener('pointercancel',ivUpH);c.addEventListener('wheel',ivWheel,{passive:false});['touchstart','touchmove','touchend','touchcancel'].forEach(t=>c.addEventListener(t,ivTouch,{passive:false}));c.addEventListener('contextmenu',e=>e.preventDefault())}
@@ -307,10 +309,10 @@ function inkUp(e){const d=IKD;if(!d||e.pointerId!==d.id)return;IKD=null;if(d.raf
   IK.pages[d.i].push(d.k);IK.undo.push({i:d.i,add:d.k});IK.redo=[];ivDirty(d.i,inkBBox(d.k));
   if(d.ov){const g=d.ov.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,d.ov.width,d.ov.height)}d.bc=null;
   if(d.z){izPaint();izAdv(d.k)}ivNow();inkSave();inkTbRef()}
-function inkErase(d,p){if(IK.em==='p')return inkEraseP(d,p);const pg=IK.pages[d.i];let hit=0;for(let j=pg.length-1;j>=0;j--){const k=pg[j],rr=8+(k.t==='h'?IHW[k.s]/2:inkW(k,1)/2),b=inkBBox(k);if(p[0]<b[0]-8||p[0]>b[2]+8||p[1]<b[1]-8||p[1]>b[3]+8)continue;if(k.pts.some(q=>Math.abs(q[0]-p[0])<rr&&Math.abs(q[1]-p[1])<rr)){d.del.push([j,k]);pg.splice(j,1);ivDirty(d.i,b);hit=1}}if(hit&&IK.zw)izPaint()}
+function inkErase(d,p){if(IK.em==='p')return inkEraseP(d,p);const pg=IK.pages[d.i];let hit=0;for(let j=pg.length-1;j>=0;j--){const k=pg[j];if(k.t==='t'){const b=inkBBox(k);if(p[0]>b[0]&&p[0]<b[2]&&p[1]>b[1]&&p[1]<b[3]){d.del.push([j,k]);pg.splice(j,1);ivDirty(d.i,b);hit=1}continue}const rr=8+(k.t==='h'?IHW[k.s]/2:inkW(k,1)/2),b=inkBBox(k);if(p[0]<b[0]-8||p[0]>b[2]+8||p[1]<b[1]-8||p[1]>b[3]+8)continue;if(k.pts.some(q=>Math.abs(q[0]-p[0])<rr&&Math.abs(q[1]-p[1])<rr)){d.del.push([j,k]);pg.splice(j,1);ivDirty(d.i,b);hit=1}}if(hit&&IK.zw)izPaint()}
 function inkUndo(){const o=IK.undo.pop();if(!o)return 0;const pg=IK.pages[o.i];inkSelClear();if(o.tr)o.tr.forEach(([k,a])=>{k.pts=a});else if(o.col)o.col.forEach(([k,a])=>{k.c=a});else if(o.addm)o.addm.forEach(k=>{const j=pg.indexOf(k);if(j>=0)pg.splice(j,1)});else if(o.add){const j=pg.lastIndexOf(o.add);if(j>=0)pg.splice(j,1)}else if(o.del)o.del.slice().reverse().forEach(([j,k])=>pg.splice(j,0,k));else if(o.pg)IK.pages.splice(o.i,1);else if(o.pgs)IK.pages[o.i]=o.pgs[0].slice();IK.redo.push(o);inkSave();return o}
 function inkRedo(){const o=IK.redo.pop();if(!o)return 0;inkSelClear();if(o.pg)IK.pages.splice(o.i,0,[]);else if(o.pgs)IK.pages[o.i]=o.pgs[1].slice();else{const pg=IK.pages[o.i];if(o.tr)o.tr.forEach(k=>{k[0].pts=k[2]});else if(o.col)o.col.forEach(k=>{k[0].c=k[2]});else if(o.addm)o.addm.forEach(k=>pg.push(k));else if(o.add)pg.push(o.add);else if(o.del)o.del.forEach(([,k])=>{const x=pg.indexOf(k);if(x>=0)pg.splice(x,1)})}IK.undo.push(o);inkSave();return o}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-ik]');if(!b||!IK.pages)return;const k=b.dataset.ik,v=b.dataset.v;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ik]');if(!b||!IK.pages)return;const k=b.dataset.ik,v=b.dataset.v;if(TX&&k!=='pzm'&&k!=='pzp'&&k!=='pz1'&&k!=='bg')txEnd(1);
   if(k==='t'){IK.pop=v==='p'&&IK.t==='p'&&IK.pop!=='y'?'y':'';if(v!=='l')inkSelClear();IK.t=v}
   else if(k==='lx'){inkSelAct(v);return}
   else if(k==='sm'){IK.sm=+v;try{localStorage.setItem('cad.inksm',v)}catch(e){}inkTbRef();return}
@@ -333,12 +335,89 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ik]');if(!
   if(k!=='t'&&k!=='y')IK.pop='';inkTbRef()});
 addEventListener('resize',()=>{if(document.getElementById('ivp'))ivLayout()});
 document.addEventListener('pointerdown',e=>{if(IK.pop&&!e.target.closest('#itb')){IK.pop='';inkTbRef()}},true);
+// ---------------------------------------------------------------- typed words among the ink: what was written by hand, passed to a letter of the notebook
+// "T;colour;letter;c or l;0 or 1 (bold);height of a line in letters:x0,y0,x1,y1:words". It is moved, stretched, coloured and undone like any stroke,
+// for its box is kept as points: two corners, and six more along the middle so that the lasso finds it.
+const TXB = 0.76, TXF = "Permanent Marker";                  // TXB: how far down its line the letters stand
+const txBox = (x0, y0, x1, y1) => [[x0, y0, 0.5], [x1, y1, 0.5], ...[0.1, 0.26, 0.42, 0.58, 0.74, 0.9].map((t) => [x0 + (x1 - x0) * t, (y0 + y1) / 2, 0.5])];
+const txEnc = (k) => ["T", k.c, k.f, k.al, k.b ? 1 : 0, +k.lh.toFixed(3)].join(";") + ":" + [...k.pts[0].slice(0, 2), ...k.pts[1].slice(0, 2)].map((v) => +v.toFixed(1)).join(",") + ":" + encodeURIComponent(k.tx);
+function txDec(s) {
+  const m = /^T;([^;]*);([\w ]{1,40});([cl]);([01]);([\d.]+):([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+):(.*)$/.exec(s); if (!m) return null;
+  let tx; try { tx = decodeURIComponent(m[10]); } catch { return null; } const q = m.slice(6, 10).map(Number); if (!tx || q.some(isNaN)) return null;
+  return { t: "t", c: /^#[0-9a-f]{6}$/i.test(m[1]) ? m[1] : +m[1] || 0, s: 0, y: "", f: m[2], al: m[3], b: +m[4], lh: +m[5] || 1.25, tx, pts: txBox(...q) };
+}
+const txFont = (k, z) => `${k.b ? 700 : 400} ${z}px "${k.f}", "Mansalva", cursive`;
+const txSize = (k) => (k.pts[1][1] - k.pts[0][1]) / (k.tx.split("\n").length * k.lh);
+function txGeo(k) { k._pp = k.pts; k._ph = null; k._bb = [k.pts[0][0], k.pts[0][1], k.pts[1][0], k.pts[1][1]]; }
+function txDraw(g, k, sc) {
+  const [x0, y0, x1] = inkBBox(k), z = txSize(k), T = k.tx.split("\n"); g.save(); if (sc !== 1) g.scale(sc, sc);
+  g.translate(k.al === "c" ? (x0 + x1) / 2 : x0, y0); g.scale(z / 100, z / 100); g.font = txFont(k, 100); g.fillStyle = inkCol(k.c); g.textAlign = k.al === "c" ? "center" : "left"; g.textBaseline = "alphabetic";
+  T.forEach((t, j) => g.fillText(t, 0, (j + TXB) * k.lh * 100)); g.restore();
+}
+// The letters have to be here before a canvas can use them. True when they are; otherwise again() is called once they come.
+const txHave = (k) => document.fonts.check(txFont(k, 40), k.tx);
+export const inkFonts = (ks) => Promise.all(ks.map((k) => (typeof k === "string" ? (k[0] === "T" ? txDec(k) : null) : k.t === "t" ? k : null)).filter(Boolean).map((k) => document.fonts.load(txFont(k, 40), k.tx || "Aãg").catch(() => {})));
+function later(c, all, again) { const w = (c._w8 = {}), miss = all.filter((k) => k.t === "t" && !txHave(k)); if (miss.length) inkFonts(miss).then(() => { if (c._w8 === w && c.width) again(); }); }
+
+let TX = null;                                               // the words being passed: { i, k, pg0, gone, src, z, base, x, was }
+const mem = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const txWarm = () => { if (mem("cad.leitor", 0)) import("./hand.js").then((h) => h.wake()).catch(() => {}); };       // once it has been used on this device
+let ruler = null;
+function txWide(k, t) { ruler ||= document.createElement("canvas").getContext("2d"); ruler.font = txFont(k, 100); return ruler.measureText(t).width / 100; }
+function txSet() {                                           // the words as they now are, laid in their place on the page
+  const { k, i } = TX, src = TX.src.replace(/[ \t]+/g, " ").replace(/^\s+|\s+$/g, ""), pg = TX.pg0.filter((q) => !TX.gone.includes(q));
+  if (!src) { IK.pages[i] = TX.pg0.slice(); ivReq(); return; }
+  const room = k.al === "c" ? 2 * Math.min(TX.x - 20, IW - 20 - TX.x) : IW - 20 - TX.x, lines = src.split("\n").map((l) => l.trim());
+  if (!TX.own) { const w = Math.max(...lines.map((l) => txWide(k, l)), 0.1); TX.z = Math.max(TX.gap * 0.42, Math.min(TX.gap * 0.95, TX.w / w, room / w)); }
+  const out = []; for (const l of lines) { let cur = ""; for (const w of l.split(" ")) { const n = cur ? cur + " " + w : w; if (cur && txWide(k, n) * TX.z > room) { out.push(cur); cur = w; } else cur = n; } out.push(cur); }
+  k.tx = out.join("\n"); k.lh = TX.pitch && TX.pitch > TX.z * 0.95 ? TX.pitch / TX.z : 1.25;
+  const w = Math.max(...out.map((l) => txWide(k, l)), 0.1) * TX.z, y0 = TX.base - TXB * k.lh * TX.z, x0 = k.al === "c" ? TX.x - w / 2 : TX.x; k.pts = txBox(x0, y0, x0 + w, y0 + out.length * k.lh * TX.z);
+  IK.pages[i] = [...pg, k]; ivReq();
+}
+async function txOpen() {
+  if (!ISEL || TX) return; const i = ISEL.i, sel = ISEL.ks, was = sel.length === 1 && sel[0].t === "t" ? sel[0] : null, keep = mem("cad.inktx", {}), H = await import("./hand.js").catch(() => null);
+  if (!IK.pages || TX || !ISEL) return; const pens = was ? [was] : sel.filter((k) => k.t === "p"); let lines = null;
+  if (was) { const b = inkBBox(was), z = txSize(was); TX = { k: { ...was }, src: was.tx, z, own: true, pitch: was.lh * z, base: b[1] + TXB * was.lh * z, x: was.al === "c" ? (b[0] + b[2]) / 2 : b[0], xs: [b[0], b[2]], gap: ILS, w: b[2] - b[0] }; }
+  else {
+    if (!H) return api.say("Não consegui abrir o leitor. Tente de novo com internet."); lines = H.lay(pens, ILS); const x0 = Math.min(...lines.map((l) => l.x0)), x1 = Math.max(...lines.map((l) => l.x1)), n = lines.length, sd = (v) => Math.max(...v) - Math.min(...v), mid = n > 1 && sd(lines.map((l) => l.x0 + l.x1)) / 2 < sd(lines.map((l) => l.x0));
+    let pitch = n > 1 ? (lines[n - 1].base - lines[0].base) / (n - 1) : 0; const by = Math.round(pitch / ILS) || 1; if (pitch && Math.abs(pitch - by * ILS) < ILS * 0.25) pitch = by * ILS;
+    const tally = {}; for (const k of pens) tally[k.c] = (tally[k.c] || 0) + k.pts.length; const c = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
+    TX = { k: { t: "t", c: c[0] === "#" ? c : +c, s: 0, y: "", f: keep.f || TXF, b: keep.b ? 1 : 0, al: mid ? "c" : "l", lh: 1.25, tx: "", pts: txBox(x0, 0, x1, 1) }, src: "", z: 0, pitch, base: lines[0].base, x: mid ? (x0 + x1) / 2 : x0, xs: [x0, x1], gap: lines.gap, w: x1 - x0 };
+  }
+  const me = Object.assign(TX, { i, pg0: IK.pages[i].slice(), gone: pens, sel }), bb = inkBB(sel); ISEL = null; document.querySelector("#ivp .isb")?.remove(); if (IK.pop) { IK.pop = ""; inkTbRef(); }
+  const box = make("div", "itx"), see = make("canvas", "itxv"), area = make("textarea"), row = make("div", "itxr"), note = make("div", "itxn"), but = (t, fn, cls = "", l = "") => { const b = make("button", cls, t); b.type = "button"; if (l) { b.setAttribute("aria-label", l); b.title = l; } b.onclick = fn; return b; };
+  area.rows = Math.min(3, Math.max(1, (was ? was.tx.split("\n") : lines).length)); area.value = me.src; area.lang = "pt-BR"; area.spellcheck = true; area.autocapitalize = "sentences"; area.setAttribute("aria-label", "Texto");
+  area.oninput = () => { me.typed = true; me.src = area.value; txSet(); ok.disabled = !area.value.trim(); };
+  const faces = api.letters((f) => { me.k.f = f; inkFonts([me.k]).then(() => { if (TX === me) txSet(); }); }, () => me.k.f), bold = but("Negrito", () => { me.k.b = me.k.b ? 0 : 1; light(); inkFonts([me.k]).then(() => { if (TX === me) txSet(); }); }), mid = but("Centralizar", () => { const b = me.k.tx ? inkBBox(me.k) : [me.xs[0], 0, me.xs[1]]; me.k.al = me.k.al === "c" ? "l" : "c"; me.x = me.k.al === "c" ? (b[0] + b[2]) / 2 : b[0]; light(); txSet(); });
+  const size = (f) => { if (!me.src.trim()) return; me.own = true; me.z = Math.max(12, Math.min(200, me.z * f)); if (me.pitch && me.pitch < me.z * 0.95) me.pitch = 0; txSet(); }, light = () => { bold.setAttribute("aria-pressed", !!me.k.b); mid.setAttribute("aria-pressed", me.k.al === "c"); };
+  const ok = but("usar", () => txEnd(1), "main"); ok.disabled = !me.src; row.append(but("A−", () => size(1 / 1.1), "", "Letra menor"), but("A+", () => size(1.1), "", "Letra maior"), bold, mid, make("span", "gr"), but("cancelar", () => txEnd(0)), ok); light();
+  box.append(...(was ? [] : [see]), area, note, faces, row); note.hidden = true; for (const n of ["pointerdown", "touchstart", "touchmove", "wheel"]) box.addEventListener(n, (e) => e.stopPropagation(), { passive: true });
+  $("ivp").append(box); faces.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  if (!was) { const w = bb[2] - bb[0], h = bb[3] - bb[1], s = Math.min(2 * 640 / w, 2 * 96 / h, 2), all = pens; see.width = Math.round(w * s); see.height = Math.round(h * s); const g = see.getContext("2d"); g.setTransform(s, 0, 0, s, -bb[0] * s, -bb[1] * s); for (const k of all) inkStroke(g, k, 1); }
+  const place = () => { if (TX !== me) return; const v = visualViewport, up = v ? Math.max(0, innerHeight - v.height - v.offsetTop) : 0; box.style.bottom = up + "px"; IV.ph = box.offsetHeight + up; const s = IV.s, T = (ivTop(i) + bb[1] - IV.y) * s, B = T + (bb[3] - bb[1]) * s, room = IV.h - IV.ph; if (T < 8 || B > room - 8) { IV.y = ivTop(i) + bb[1] - Math.max(8, (room - (B - T)) / 2) / s; ivClamp(); ivCam(); } };
+  me.off = () => { visualViewport?.removeEventListener("resize", place); visualViewport?.removeEventListener("scroll", place); box.remove(); IV.ph = 0; }; visualViewport?.addEventListener("resize", place); visualViewport?.addEventListener("scroll", place); place(); ivReq();
+  inkFonts([me.k]).then(() => { if (TX === me && me.src) txSet(); });
+  if (was) return;
+  note.hidden = false; note.textContent = mem("cad.leitor", 0) ? "Lendo a sua letra…" : "Preparando a leitura. Só na primeira vez neste aparelho, cerca de 20 MB…"; place();
+  try {
+    const [t] = await Promise.all([H.read(lines, api.words()), inkFonts([me.k])]); try { localStorage.setItem("cad.leitor", "1"); } catch { /* private */ }
+    if (TX !== me) return; if (!me.typed && t) { me.src = area.value = t; ok.disabled = false; txSet(); } note.textContent = t ? "Confira com o que você escreveu e corrija aqui, se precisar." : "Não consegui ler. Escreva o texto aqui.";
+  } catch (e) { console.warn(e); if (TX === me) note.textContent = "O leitor não abriu" + (navigator.onLine ? "" : " sem internet") + ". Escreva o texto aqui."; }
+  place();
+}
+function txEnd(use) {
+  const me = TX; if (!me) return; TX = null; me.off(); const now = IK.pages[me.i], k = now.at(-1), good = use && k === me.k && k.tx;
+  if (!good) IK.pages[me.i] = me.pg0; else { IK.undo.push({ i: me.i, pgs: [me.pg0, now.slice()] }); IK.redo = []; try { localStorage.setItem("cad.inktx", JSON.stringify({ f: k.f, b: k.b })); } catch { /* private */ } inkSave(); }
+  ISEL = null; inkTbRef(); ivClamp(); ivReq();
+}
+
 // ---------------------------------------------------------------- the ink on a page of the notebook, as it lies there
 export function drawInk(c, k, w = 1100) {
   c.width = w; c.height = Math.round((w * IH) / IW);
   const g = c.getContext("2d"), all = k.map(inkDec).filter(Boolean); g.setTransform(w / IW, 0, 0, w / IW, 0, 0);
   inkHL(g, all.filter((x) => x.t === "h"), [0, 0, c.width, c.height]);
   for (const x of all) if (x.t !== "h") inkStroke(g, x, 1);
+  later(c, all, () => drawInk(c, k, w));
 }
 
 // Only the part from (x, y), w by h in the page's own units, at s dots to the unit: the screen's own sharpness, however close the page is.
@@ -347,6 +426,7 @@ export function drawInkPart(c, k, x, y, w, h, s) {
   const g = c.getContext("2d"), all = k.map(inkDec).filter(Boolean).filter((q) => { const b = inkBBox(q); return b[2] > x && b[0] < x + w && b[3] > y && b[1] < y + h; });
   g.setTransform(s, 0, 0, s, -x * s, -y * s); inkHL(g, all.filter((q) => q.t === "h"), [0, 0, c.width, c.height]);
   for (const q of all) if (q.t !== "h") inkStroke(g, q, 1);
+  later(c, all, () => drawInkPart(c, k, x, y, w, h, s));
 }
 
 // ---------------------------------------------------------------- the page brought close, to write on
@@ -357,7 +437,7 @@ export const initInk = (a) => { api = a; };
 export const inking = () => !!IK.pages;
 function under(id, x, y, s) { const e = document.getElementById(id); if (e) e.style.transform = `translate(${x}px, ${y}px) scale(${s})`; }
 function inkSave() { if (IK.pages) api.save(at, IK.pages[0].map(encOf)); }
-function inkOpen(k) { ISEL = null; IK.zr = null; IK.undo = []; IK.redo = []; IK.pop = ""; IK.pages = [k.map(inkDec).filter(Boolean)]; }
+function inkOpen(k) { ISEL = null; IK.zr = null; IK.undo = []; IK.redo = []; IK.pop = ""; IK.pages = [k.map(inkDec).filter(Boolean)]; const pg = IK.pages, miss = pg[0].filter((q) => q.t === "t" && !txHave(q)); if (miss.length) inkFonts(miss).then(() => { if (IK.pages === pg) { ivReq(); if (IK.zw) izPaint(); } }); }
 const eye = new ResizeObserver(() => { const v = $("ivp"); if (v && IK.pages && !IKD && (v.clientWidth !== IV.w || Math.max(200, v.clientHeight) !== IV.h)) ivLayout(); });      // the tools may take one line more or less: the page is laid out again, or the pen would write beside its tip
 function build() {
   const top = make("div", "itop"), done = make("button", "idone", "pronto"), nav = make("div", "inav"), tb = make("div", "itb"), v = make("div", "ivp" + (IK.zw ? " zw" : ""));
@@ -370,7 +450,7 @@ function build() {
   { const k = leaf.classList.contains("large") ? 0.74 : 1; ILS = 66.7 * k; ILO = 42.9 * k; }      // the lines of a large sheet lie closer
   HROW = null; inkBind(); eye.disconnect(); eye.observe(v);
 }
-function step(d) { if (IKD || !api.has(at + d)) return; at += d; leaf = api.leaf(at); inkOpen(api.read(at)); IV.id = ""; IK.id = at; build(); }
+function step(d) { if (IKD || !api.has(at + d)) return; txEnd(1); at += d; leaf = api.leaf(at); inkOpen(api.read(at)); IV.id = ""; IK.id = at; build(); }
 export function openInk(i) {
   if (IK.pages) return;
   at = i; leaf = api.leaf(i); inkOpen(api.read(i)); IV.id = ""; IK.id = i; IK.zw = 0; IV.z = 1;
@@ -378,12 +458,13 @@ export function openInk(i) {
 }
 export function closeInk() {
   if (!IK.pages) return;
-  IKD = null; ISEL = null; cancelAnimationFrame(IVI); IK.pages = null; box.hidden = true; box.replaceChildren(); ui.modal--; document.body.classList.remove("inking"); api.opened(false, at);
+  txEnd(1); IKD = null; ISEL = null; cancelAnimationFrame(IVI); IK.pages = null; box.hidden = true; box.replaceChildren(); ui.modal--; document.body.classList.remove("inking"); api.opened(false, at);
 }
-export function freshInk(i, k) { if (IK.pages && i === at && !IKD && !same(k, IK.pages[0].map(encOf))) { inkOpen(k); inkTbRef(); ivReq(); } }        // written on another device meanwhile
+export function freshInk(i, k) { if (IK.pages && i === at && !IKD && !same(k, (TX ? TX.pg0 : IK.pages[0]).map(encOf))) { txEnd(0); inkOpen(k); inkTbRef(); ivReq(); } }        // written on another device meanwhile
 export const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 addEventListener("keydown", (e) => {
   if (!IK.pages) return;
+  if (TX && (e.key === "Escape" || e.key.startsWith("Arrow") || e.target.closest?.(".itx"))) { e.stopImmediatePropagation(); if (e.key === "Escape") txEnd(0); return; }
   const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
   if (k === "escape") { e.stopImmediatePropagation(); closeInk(); }
   else if (mod && (k === "z" || k === "y")) { e.preventDefault(); e.stopImmediatePropagation(); box.querySelector(k === "y" || e.shiftKey ? '[data-ik="r"]' : '[data-ik="u"]')?.click(); }

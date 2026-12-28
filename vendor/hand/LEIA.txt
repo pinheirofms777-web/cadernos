@@ -1,0 +1,3 @@
+letra.onnx, letras.json: PP-OCRv6_small_rec (PaddleOCR, PaddlePaddle Authors), Apache License 2.0. Modificado: só as letras latinas e gregas de uso comum, pesos em 16 bits, treino adicional.
+ort*.mjs, ort*.wasm: ONNX Runtime Web 1.31.1 (Microsoft), MIT License.
+palavras.txt: lista de palavras do português de wordfreq (Robyn Speer), dados sob CC BY-SA 4.0. Modificado: filtrada e agrupada por frequência.
