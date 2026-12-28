@@ -93,7 +93,7 @@ export async function open(rec) {
     me.labels = await me.doc.getPageLabels().catch(() => null); if (me.labels?.every((x, i) => x === String(i + 1))) me.labels = null;
     if (R !== me) return;
     say(""); me.off = store.watchMarks(rec.id, (rows) => { if (R !== me) return; me.marks = rows.filter((m) => Array.isArray(m.r) && Number.isInteger(m.p)); for (const [i, c] of me.cards) paintMarks(i, c); if (panel.dataset.m === "marks") marksList(); });
-    me.off2 = store.watchTapes(rec.id, (rows) => { if (R !== me) return; me.tapes = rows.filter((f) => Number.isInteger(f.p)); ribbons(); });
+    me.off2 = store.watchTapes(rec.id, (rows) => { if (R !== me) return; me.tapes = rows.filter((f) => Number.isInteger(f.p)); for (const f of me.tapes) if (f.t && f.t !== neat(f.t)) { f.t = neat(f.t); store.saveTape(f); } ribbons(); });
     const far = await store.readPlace(rec.id), near = prefs.get("lido." + rec.id, null), at = far && (!near || (far.u || 0) > (near.u || 0)) ? far : near;
     me.ready = true; lay(); go(clamp(at?.p || 0, 0, me.n - 1), at?.y || 0);
   } catch (e) { console.warn(e); if (R === me) say(why(e)); }
@@ -212,6 +212,18 @@ export function zoom(k) { if (!R?.ready) return; const mx = view.clientWidth / 2
 
 // ---------------------------------------------------------------- the titles printed on a page, in the order they are read
 const STRONG = /bold|cmbx|sfbx|medi(um)?($|[-_ ,])|black|heavy|semib|demi|(^|[-_ ,])(bd|blk|hv)\b/i, SLANT = /ital|obliq/i, CAPTION = /^(figuras?|fig\.|tabelas?|quadros?|table|figure|box|fonte)\s*[\d.:]/i;
+// Some books keep their titles, printed in capitals, as a jumble inside the file ("REgulAçãO dA funçãO"): those are written over as a plain sentence.
+const SIGLA = new Map("GnRH LH FSH TSH ACTH GH IGF GHRH HDL LDL VLDL ATP ADP AMP AMPc GMPc DNA RNA mRNA RNAm NADH FADH GABA PTH ADH CRH TRH hCG IMC HbA1c pH CoA mTOR AMPK SNC SNA SHBG DHEA DHT POMC MSH VIP PRL CCK GLP GIP TNF".split(" ").map((w) => [w.toLowerCase(), w]));
+const jumbled = (t) => { const w = (t.match(/\p{L}+/gu) || []).filter((x) => x.length > 4); return w.length > 0 && w.filter((x) => /\p{Ll}\p{Lu}/u.test(x) && !/^\p{Ll}{1,2}\p{Lu}+$/u.test(x)).length * 2 >= w.length; };
+function neat(t) {
+  if (!jumbled(t)) return t; let was = "", first = true;
+  return t.replace(/[\p{L}\p{N}]+/gu, (w) => {
+    let o = w.toLowerCase(); const kind = SIGLA.get(o);
+    if (kind) o = kind; else if (/^(ii|iii|iv|vi|vii|viii|ix|xi|xii)$/.test(o) || /^\p{L}\d+$/u.test(o) || (/^[b-df-np-z]$/.test(o)) || (was === "vitamina" && o.length === 1)) o = o.toUpperCase();
+    else if (first && /\p{L}/u.test(o)) o = o[0].toUpperCase() + o.slice(1);
+    if (/\p{L}/u.test(o)) first = false; was = o.toLowerCase(); return o;
+  });
+}
 async function titles(me, i) {
   const page = await me.doc.getPage(i + 1), v = page.getViewport({ scale: 1 }), { items } = await page.getTextContent(); await page.getOperatorList();    // the second brings the real names of the fonts
   const face = (f) => { try { return page.commonObjs.has(f) ? page.commonObjs.get(f)?.name || "" : ""; } catch { return ""; } }, lines = [], bulk = new Map(); let l = null;
@@ -227,13 +239,13 @@ async function titles(me, i) {
   const most = [...bulk].sort((a, b) => b[1] - a[1])[0]; if (!most) return []; const [bf, bz0] = most[0].split("|"), bz = +bz0, bodyStrong = STRONG.test(face(bf)), out = []; let last = null;
   for (const q of lines) {
     const fs = [...q.f.keys()], t = q.t.replace(/\s+/g, " ").trim(), letters = (t.match(/\p{L}/gu) || []).length, edge = q.y < v.height * 0.075 || q.y > v.height * 0.945, big = q.z >= bz * 1.15, own = !q.f.has(bf);
-    const bold = !bodyStrong && fs.every((f) => STRONG.test(face(f))), caps = own && t === t.toUpperCase() && letters > 5, odd = own && fs.every((f) => !face(f)) && q.z >= bz * 0.98;
+    const bold = !bodyStrong && fs.every((f) => STRONG.test(face(f))), caps = own && (t === t.toUpperCase() || jumbled(t)) && letters > 5, odd = own && fs.every((f) => !face(f)) && q.z >= bz * 0.98;
     const ok = letters >= 3 && q.z >= bz * 0.93 && (big || bold || caps || odd) && !(edge && q.z < bz * 1.5) && !(fs.every((f) => SLANT.test(face(f))) && !big && !bold);
     if (!ok) { last = null; continue; }
-    if (last && Math.abs(last.z - q.z) < 0.6 && fs.some((f) => last.f.has(f)) && q.y > last.y && q.y - last.y < q.z * 1.9 && q.x0 < last.x1 && last.x0 < q.x1) { last.s = /\p{L}-$/u.test(last.s) && /^\p{Ll}/u.test(t) ? last.s.slice(0, -1) + t : last.s + " " + t; last.y = q.y; last.x1 = Math.max(last.x1, q.x1); continue; }
+    if (last && Math.abs(last.z - q.z) < 0.6 && fs.some((f) => last.f.has(f)) && q.y > last.y && q.y - last.y < q.z * 1.9 && q.x0 < last.x1 && last.x0 < q.x1) { last.s = /\p{L}-$/u.test(last.s) && (/^\p{Ll}/u.test(t) || jumbled(last.s) || jumbled(t)) ? last.s.slice(0, -1) + t : last.s + " " + t; last.y = q.y; last.x1 = Math.max(last.x1, q.x1); continue; }
     out.push((last = { s: t, y: q.y, z: q.z, f: q.f, x0: q.x0, x1: q.x1 }));
   }
-  return [...new Set(out.map((o) => o.s.normalize("NFKC").replace(/[\s:]+$/, "")).filter((s) => /^[\p{Lu}\p{N}“"(]|^\p{Ll}?[A-Z\p{Script=Greek}]/u.test(s) && s.length <= 160 && !CAPTION.test(s) && !/[.;,]$/.test(s)))];
+  return [...new Set(out.map((o) => neat(o.s.normalize("NFKC")).replace(/[\s:]+$/, "")).filter((s) => /^[\p{Lu}\p{N}“"(]|^\p{Ll}?[A-Z\p{Script=Greek}]/u.test(s) && s.length <= 160 && !CAPTION.test(s) && !/[.;,]$/.test(s)))];
 }
 // What the page is about: its last title or, when it has none, the last one before it.
 async function titleOf(me, i) {
@@ -296,7 +308,7 @@ function chosen() {
       for (const q of r.getClientRects()) if (q.width > 0.5 && q.height > 0.5) rects.push([(q.left - B.left) / B.width, (q.top - B.top) / B.height, q.width / B.width, q.height / B.height]);
       t += n.data.slice(a, b); let e = n.parentElement; while (e.parentElement && e.parentElement !== c.text) e = e.parentElement; if (b === n.length && e.nextSibling?.nodeName === "BR") t += "\n";
     }
-    if (t.trim() && rects.length) out.push({ p: i, r: joined(rects), t: tidy(t) });
+    if (t.trim() && rects.length) out.push({ p: i, r: joined(rects), t: neat(tidy(t)) });
   }
   return out.length ? out : null;
 }
